@@ -3,6 +3,7 @@ import { api, ApiError } from "../api.js";
 import { Button, Icon, Logo } from "../ui/index.js";
 import { avisar, camposDoErro } from "../lib/log.js";
 import { ThemeToggle } from "../layout/ThemeToggle.jsx";
+import { Ceu } from "../theme/Ceu.jsx";
 import styles from "./LoginPage.module.css";
 
 // Tela de senha única do Fields. Em tokens (claro e escuro seguem o tema): era a última tela
@@ -47,6 +48,7 @@ export default function LoginPage({ onEntrou }) {
 
   return (
     <div className={styles.tela}>
+      <Ceu />
       <div className={styles.topo}>
         <ThemeToggle />
       </div>

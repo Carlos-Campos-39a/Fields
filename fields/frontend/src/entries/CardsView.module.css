@@ -5,7 +5,7 @@
 
 .pagina {
   min-height: 100%;
-  padding: var(--sp-6) var(--sp-5) var(--sp-7);
+  padding: var(--sp-2) var(--sp-5) var(--sp-7);
   font-family: var(--font-ui);
   color: var(--text);
 }

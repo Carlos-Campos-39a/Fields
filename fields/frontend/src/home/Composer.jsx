@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Button, Icon, IconButton } from "../ui/index.js";
 import { TaskPicker } from "../components/TaskPicker.jsx";
 import { TipoBadge } from "../components/TipoBadge.jsx";
-import { rotuloDoAtalho } from "../lib/atalhos.js";
 import { parseInput } from "../lib/parseInput.js";
 import { TEXTO_MAX } from "./chat.js";
 import styles from "./Composer.module.css";
@@ -40,7 +39,8 @@ function toqueSemTeclado() {
  * chegada, então mandar outro agora só o faria esperar e perder tempo. Dá para escrever; não, enviar.
  * `desligado`: o servidor disse AGENTE_DESLIGADO — a caixa volta a ser a de captura (parseInput:
  * "evento …" vira evento), e grava direto como nota até o Carlos pedir o assistente de volta.
- * `pedirFoco`: o ⌘K do App; a caixa foca e avisa que atendeu (`aoAtenderFoco`).
+ * `pedirFoco`: {texto?} do App; a caixa foca, junta o texto ao rascunho (não envia: quem manda é o
+ * Carlos) e avisa que atendeu (`aoAtenderFoco`).
  */
 export function Composer({ ocupado, desligado, onEnviar, onSalvarDireto, onReativar, pedirFoco, aoAtenderFoco }) {
   const [texto, setTexto] = useState("");
@@ -49,10 +49,10 @@ export function Composer({ ocupado, desligado, onEnviar, onSalvarDireto, onReati
   const [salvando, setSalvando] = useState(false);
   const ref = useRef(null);
   const seletorRef = useRef(null);
-  const atalho = rotuloDoAtalho();
 
   useEffect(() => {
     if (!pedirFoco) return;
+    if (pedirFoco.texto) setTexto((atual) => [atual.trimEnd(), pedirFoco.texto].filter(Boolean).join("\n"));
     ref.current?.focus();
     aoAtenderFoco?.();
   }, [pedirFoco, aoAtenderFoco]);
@@ -140,7 +140,7 @@ export function Composer({ ocupado, desligado, onEnviar, onSalvarDireto, onReati
           rows={1}
           enterKeyHint={toqueSemTeclado() ? "enter" : "send"}
           aria-label={rotuloDaCaixa}
-          aria-keyshortcuts="Control+K Meta+K"
+          aria-keyshortcuts="C"
           aria-invalid={longoDemais || undefined}
           placeholder={desligado ? "Nova nota, evento ou lembrete…" : "Peça, pergunte ou anote…"}
           className={styles.texto}
@@ -193,7 +193,7 @@ export function Composer({ ocupado, desligado, onEnviar, onSalvarDireto, onReati
             {texto.length.toLocaleString("pt-BR")}/{TEXTO_MAX.toLocaleString("pt-BR")}
           </span>
         ) : (
-          <span className={styles.dica}>Enter envia · Shift+Enter quebra a linha · {atalho} de qualquer tela</span>
+          <span className={styles.dica}>Enter envia · Shift+Enter quebra a linha</span>
         )}
       </div>
 

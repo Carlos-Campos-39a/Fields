@@ -1,22 +1,18 @@
 import { useState } from "react";
-import { Button, Icon, IconButton, Logo } from "../ui/index.js";
+import { Button, Icon } from "../ui/index.js";
 import { EntryList } from "../entries/EntryList.jsx";
 import { ehLingua } from "../components/tipoEntrada.js";
 import { useOntologia } from "../lib/ontologia.js";
-import { formatHash } from "../lib/useHashRoute.js";
-import { VISTAS, vistaAtiva } from "./vistas.js";
+import { TopBar } from "./TopBar.jsx";
 import styles from "./Sidebar.module.css";
 
 /**
- * Barra lateral: marca, as vistas (desktop), busca, filtros de tipo e a lista de entradas. No
- * celular ela É a tela de #/notas (largura cheia) e as vistas ficam na MobileNav. Os filtros de
- * tipo vêm da ontologia (enums.tipo_entrada): os de língua (lang_*) formam o submenu "Línguas".
- * "all" e "pinned" são parâmetros do GET /api/entries, não valores de enum.
- *
- * As vistas são <a href="#/…">: navegação é link (abre em outra aba, o leitor de tela anuncia
- * "link, página atual"). A rota por hash (lib/useHashRoute.js) pega o hashchange.
+ * A coluna das notas (#/notas e #/cards): busca, filtros de tipo e a lista. No celular ela É a tela
+ * de #/notas (largura cheia, com Voltar em cima). As vistas moram no Trilho e na MobileNav.
+ * Os filtros de tipo vêm da ontologia (enums.tipo_entrada): os de língua (lang_*) formam o submenu
+ * "Línguas". "all" e "pinned" são parâmetros do GET /api/entries, não valores de enum.
  */
-export function Sidebar({ ehMobile, rota, navegar, busca, onBusca, filtro, onFiltro, entries, carregando }) {
+export function Sidebar({ ehMobile, rota, navegar, voltar, onBuscar, busca, onBusca, filtro, onFiltro, entries, carregando }) {
   const { enums, rotulo } = useOntologia();
   const [showLangMenu, setShowLangMenu] = useState(false);
   const linguas = enums.tipo_entrada.filter(ehLingua);
@@ -47,31 +43,9 @@ export function Sidebar({ ehMobile, rota, navegar, busca, onBusca, filtro, onFil
   const Raiz = ehMobile ? "section" : "aside";
 
   return (
-    <Raiz className={`${styles.barra} ${ehMobile ? styles.cheia : ""}`} aria-label={ehMobile ? "Notas" : "Barra lateral"}>
-      <div className={styles.marca}>
-        <Logo size={20} className={styles.logo} />
-        <span className={styles.nome}>Fields'</span>
-        {ehMobile && (
-          <IconButton aria-label="Ver as notas em cards" className={styles.marcaAcao} onClick={() => navegar({ view: "cards" })}>
-            <Icon name="grid" />
-          </IconButton>
-        )}
-      </div>
-
-      {!ehMobile && (
-        <nav aria-label="Vistas" className={styles.nav}>
-          {VISTAS.map(({ view, icone, label }) => (
-            <a
-              key={view}
-              href={formatHash({ view })}
-              className={styles.link}
-              aria-current={vistaAtiva(rota, view) ? "page" : undefined}
-            >
-              <Icon name={icone} className={styles.linkIcone} />
-              <span>{label}</span>
-            </a>
-          ))}
-        </nav>
+    <Raiz className={`${styles.barra} ${ehMobile ? styles.cheia : ""}`} aria-label={ehMobile ? "Notas" : "Lista de notas"}>
+      {ehMobile && (
+        <TopBar ehMobile rota={rota} navegar={navegar} voltar={voltar} onBuscar={onBuscar} />
       )}
 
       <div className={styles.ferramentas}>

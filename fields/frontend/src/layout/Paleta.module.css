@@ -1,0 +1,107 @@
+.campo {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 0 var(--sp-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.lupa {
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+/* 16px: abaixo disso o Safari do iPhone dá zoom ao focar. */
+.texto {
+  flex: 1;
+  min-width: 0;
+  height: 56px;
+  background: transparent;
+  border: 0;
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+
+/* O cursor já diz onde o foco está: a janela inteira é o campo. */
+.texto:focus-visible {
+  outline: none;
+}
+
+.texto::placeholder {
+  color: var(--text-3);
+}
+
+/* Só no toque, onde não há Esc. */
+.fechar {
+  display: none;
+  min-height: 44px;
+  background: transparent;
+  border: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+
+.lista {
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-2) var(--sp-2) 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 44px;
+  padding: 0 var(--sp-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-base);
+  cursor: pointer;
+}
+
+.item[aria-selected="true"] {
+  background: var(--surface-2);
+}
+
+.item[aria-selected="true"] .icone {
+  color: var(--accent);
+}
+
+.icone {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--text-3);
+}
+
+.rotulo {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.detalhe {
+  flex-shrink: 0;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+
+.estado {
+  flex-shrink: 0;
+  min-height: var(--sp-2);
+  padding: 0 calc(var(--sp-2) + var(--sp-3));
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.estado:not(:empty) {
+  padding-block: var(--sp-2) var(--sp-3);
+}
+
+@media (pointer: coarse) {
+  .fechar {
+    display: block;
+  }
+}

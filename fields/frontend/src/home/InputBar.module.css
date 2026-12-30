@@ -7,8 +7,6 @@
 /* Faixa do rodapé de #/notas. */
 .comBorda {
   padding: var(--sp-3) var(--sp-5);
-  background: var(--bg);
-  border-top: 1px solid var(--border);
 }
 
 .coluna {

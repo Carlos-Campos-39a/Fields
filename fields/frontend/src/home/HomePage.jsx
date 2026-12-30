@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, Icon, Logo, Spinner } from "../ui/index.js";
+import { Button, Icon, Spinner } from "../ui/index.js";
 import { hojeISO, saudacao } from "../lib/dates.js";
-import { useSair } from "../auth/useSair.js";
-import { ThemeToggle } from "../layout/ThemeToggle.jsx";
+import { Ceu } from "../theme/Ceu.jsx";
 import { coladoAposRolar, montarFio } from "./chat.js";
 import { useChat } from "./useChat.js";
 import { Composer } from "./Composer.jsx";
 import { Fio } from "./Fio.jsx";
 import { HojeCard } from "./HojeCard.jsx";
+import { Lua } from "./Lua.jsx";
 import styles from "./HomePage.module.css";
 
 const UM_MINUTO = 60_000;
@@ -29,17 +29,15 @@ function useAgora() {
 /**
  * Rota #/ — a Home é o chat com o assistente (R3). Em cima, o fio da conversa (home/Fio.jsx), com a
  * saudação e o card "Hoje" no ponto onde o dia de hoje começa; embaixo, fixo, o composer.
- * No desktop não há barra lateral nem TopBar aqui: o cabeçalho traz o caminho para o workspace, o
- * tema e o Sair (no celular os três ficam na MobileNav, e o CSS os esconde). "Nova conversa" fica
- * nos dois.
+ * O cabeçalho só tem o que é da conversa: Voltar (quando há tela anterior; `voltar`) e "Nova
+ * conversa". A navegação é do Trilho e da MobileNav, como em toda tela.
  *
  * `onCreated` é o aoCriar do App (o "Salvar como nota" e o composer sem assistente);
  * `onDadosMudaram` é o carregar do App: o agente (ou um desfazer) mexeu nos dados, e a lista de
  * entradas da barra lateral, dos cartões e de #/notas relê;
- * `pedirFoco`/`aoAtenderFoco` são o ⌘K do App.
+ * `pedirFoco`/`aoAtenderFoco` são o "Conversar" (C) e o "Perguntar ao Fields" da busca, no App.
  */
-export function HomePage({ onClose, onCreated, onDadosMudaram, pedirFoco, aoAtenderFoco }) {
-  const { sair, saindo } = useSair();
+export function HomePage({ voltar, onCreated, onDadosMudaram, pedirFoco, aoAtenderFoco }) {
   const agora = useAgora();
   const hoje = hojeISO(agora);
   const chat = useChat({ onCreated, onDadosMudaram });
@@ -98,6 +96,7 @@ export function HomePage({ onClose, onCreated, onDadosMudaram, pedirFoco, aoAten
   const blocoHoje = (
     <div className={styles.hoje}>
       <div className={styles.saudacao}>
+        <Lua agora={agora} />
         <h1 className={styles.titulo}>{saudacao(agora)}, Carlos.</h1>
         <p className={styles.sub}>
           {estado.desligado ? "O assistente está desligado: o que você escrever vira nota." : "O que você precisa hoje?"}
@@ -109,33 +108,25 @@ export function HomePage({ onClose, onCreated, onDadosMudaram, pedirFoco, aoAten
 
   return (
     <div className={styles.home}>
+      <Ceu />
       <header className={styles.topo}>
-        <span className={styles.marca}>
-          <Logo size={18} className={styles.logo} />
-          <span className={styles.nome}>Fields'</span>
-        </span>
-        <div className={styles.direita}>
+        {voltar && (
+          <Button variant="ghost" size="sm" className={styles.voltar} title="Voltar (V)" icon={<Icon name="arrow-left" />} onClick={voltar}>
+            Voltar
+          </Button>
+        )}
+        {podeNovaConversa && (
           <Button
             variant="ghost"
             size="sm"
+            className={styles.nova}
             icon={<Icon name="plus" size={14} />}
             loading={estado.novaConversa === "PEDINDO"}
-            disabled={!podeNovaConversa}
-            title={jaNova ? "A próxima mensagem já começa uma conversa nova" : undefined}
             onClick={chat.novaConversa}
           >
             Nova conversa
           </Button>
-          <div className={styles.acoes}>
-            <Button variant="ghost" size="sm" iconRight={<Icon name="chevron-right" size={14} />} onClick={onClose}>
-              Abrir workspace
-            </Button>
-            <ThemeToggle />
-            <Button variant="ghost" size="sm" icon={<Icon name="log-out" size={14} />} loading={saindo} onClick={sair}>
-              Sair
-            </Button>
-          </div>
-        </div>
+        )}
       </header>
 
       <div ref={rolagemRef} className={styles.rolagem} onScroll={aoRolar}>

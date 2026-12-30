@@ -1,0 +1,110 @@
+/* O trilho do desktop (layout/Trilho.jsx). Só tokens. */
+
+.trilho {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  align-items: center;
+  width: 84px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--sp-3) var(--sp-2);
+  border-right: 1px solid var(--border);
+}
+
+.marca {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: var(--sp-4);
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+}
+
+.grupo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-1);
+  width: 100%;
+}
+
+.base {
+  margin-top: auto;
+  padding-top: var(--sp-4);
+}
+
+/* Serve ao <a> das vistas e ao <button> da busca. */
+.item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-height: 56px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-lg);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  line-height: 1;
+  text-decoration: none;
+  transition:
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+
+.item:hover,
+.miudo:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.item:focus-visible,
+.miudo:focus-visible {
+  outline-offset: -2px;
+}
+
+/* Vista atual: o laranja só no ícone; como texto pequeno ele reprova no claro. */
+.item[aria-current="page"] {
+  color: var(--text);
+}
+
+.item[aria-current="page"] svg {
+  color: var(--accent);
+}
+
+.miudos {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.miudos .miudo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-3);
+}
+
+.miudos .miudo:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+/* Janela baixa: some o que também está na busca (⌘K). */
+@media (max-height: 620px) {
+  .miudos {
+    display: none;
+  }
+}

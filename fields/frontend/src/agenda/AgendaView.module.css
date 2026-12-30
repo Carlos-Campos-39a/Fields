@@ -3,8 +3,8 @@
  * brancos translúcidos, um laranja e um âmbar fixos dentro de um tema escuro forçado.
  *
  * Desktop: a grade dos sete dias, que rola na horizontal só se não couber. A coluna mínima é 128px
- * porque a semana TEM de caber em 1280px, o desktop do plano: 1280 − 264 (barra lateral) − 48 (o
- * respiro lateral da .rolagem) − 8 (a barra de rolagem vertical do painel) = 960px, e a grade pede
+ * porque a semana TEM de caber em 1280px, o desktop do plano: 1280 − 84 (o trilho) − 48 (o
+ * respiro lateral da .rolagem) − 8 (a barra de rolagem vertical do painel) = 1140px, e a grade pede
  * 7 × 128 + 6 × 8 (gap) = 944px. Com 136px ela pedia 1000px, e o domingo saía cortado.
  * Celular (< 768px): um dia por vez; a fileira dos sete dias fica no cabeçalho, que gruda no topo.
  * O hoje é marcado pela borda --accent e pelo número num círculo --accent com --on-fill — o
@@ -29,8 +29,7 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--sp-3) var(--sp-4);
-  padding: var(--sp-6) var(--sp-5) var(--sp-4);
-  border-bottom: 1px solid var(--border);
+  padding: var(--sp-2) var(--sp-5) var(--sp-4);
   background: var(--bg);
 }
 

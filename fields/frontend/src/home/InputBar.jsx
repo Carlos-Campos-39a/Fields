@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { Button, Icon, IconButton } from "../ui/index.js";
 import { TaskPicker } from "../components/TaskPicker.jsx";
@@ -15,8 +15,9 @@ import styles from "./InputBar.module.css";
  * 409 do backend sumia da tela.
  * `bordered`: a faixa do rodapé de #/notas (borda em cima, recuo próprio). Sem ela, a caixa se
  * encaixa no espaço de quem a monta (a home).
+ * `pedirFoco`/`aoAtenderFoco`: o "Nova nota" (N) do App.
  */
-export function InputBar({ onCreated, bordered = false }) {
+export function InputBar({ onCreated, bordered = false, pedirFoco, aoAtenderFoco }) {
   const falha = useFalha();
   const [text, setText] = useState("");
   const [loading, setLoading] = useState(false);
@@ -24,6 +25,12 @@ export function InputBar({ onCreated, bordered = false }) {
   const [seletorAberto, setSeletorAberto] = useState(false);
   const ref = useRef(null);
   const seletorRef = useRef(null);
+
+  useEffect(() => {
+    if (!pedirFoco) return;
+    ref.current?.focus();
+    aoAtenderFoco?.();
+  }, [pedirFoco, aoAtenderFoco]);
 
   const detected = text.trim() ? parseInput(text) : null;
 
@@ -101,7 +108,7 @@ export function InputBar({ onCreated, bordered = false }) {
             onKeyDown={handleKeyDown}
             rows={1}
             aria-label="Nova nota, evento ou lembrete"
-            placeholder="Nova nota, evento ou lembrete…"
+            placeholder="Nova nota ou lembrete…"
             className={styles.texto}
           />
           <div className={styles.acoes}>

@@ -411,7 +411,7 @@ export function ProjectsView() {
     <div className={styles.pagina}>
       <header className={styles.cabecalho}>
         <div>
-          <h1 className={styles.titulo}>Acompanhamento de Projetos</h1>
+          <h1 className={styles.titulo}>Projetos</h1>
           <p className={styles.subtitulo}>Status, prazo e responsável por frente de trabalho</p>
         </div>
         <div className={styles.acoesTopo}>

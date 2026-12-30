@@ -17,7 +17,7 @@ const VAR_ALTURA = "--altura-barra-inferior";
  * (showSidebar/showMain): a barra lateral só aparecia sem entrada aberta, e o topo com os
  * botões só com uma. É o mínimo da R2; a barra de verdade (gestos, kanban com snap) é da R4.
  */
-export function MobileNav({ rota, navegar }) {
+export function MobileNav({ rota, navegar, onBuscar }) {
   const { preferencia, setPreferencia } = useTema();
   const { sair, saindo } = useSair();
   const [maisAberto, setMaisAberto] = useState(false);
@@ -88,6 +88,15 @@ export function MobileNav({ rota, navegar }) {
           }}
         >
           Notas em cards
+        </PopoverItem>
+        <PopoverItem
+          icon={<Icon name="search" />}
+          onClick={() => {
+            fechar();
+            onBuscar();
+          }}
+        >
+          Buscar
         </PopoverItem>
         <hr className={styles.divisor} />
         <SectionLabel as="div" className={styles.secao}>Tema</SectionLabel>

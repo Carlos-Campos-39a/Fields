@@ -1,6 +1,8 @@
 /* Tela de login (auth/LoginPage.jsx). Só tokens: segue o tema claro/escuro do <html>. */
 
 .tela {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   min-height: 100vh;
@@ -23,17 +25,12 @@
   padding: var(--sp-4) var(--sp-4) var(--sp-7);
 }
 
-/* Cartão = borda de 1px, sem sombra (sombra só em sobreposição). */
 .cartao {
   display: flex;
   flex-direction: column;
   gap: var(--sp-4);
   width: 100%;
-  max-width: 360px;
-  padding: var(--sp-6) var(--sp-5);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  max-width: 320px;
 }
 
 .marca {

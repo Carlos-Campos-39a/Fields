@@ -7,7 +7,7 @@
 .pagina {
   max-width: 720px;
   margin: 0 auto;
-  padding: var(--sp-7) var(--sp-5) var(--sp-7);
+  padding: var(--sp-5) var(--sp-5) var(--sp-7);
   font-family: var(--font-ui);
   color: var(--text);
   animation: entrar var(--dur-base) var(--ease-out) both;
