@@ -8,8 +8,10 @@ import { z } from "zod";
 import { somarDias } from "../lib/datas.js";
 import { log } from "../lib/log.js";
 import {
-  DATA, DOR_NOVA, PERFIL, PLANO_NOVO, SESSAO_EDICAO, TENIS_NOVO, TREINO_EDICAO, TREINO_NOVO, duracaoEmTexto, km, ritmoDe, ritmoEmTexto,
+  DATA, DOR_NOVA, MAIS_ITENS, PERFIL, PLANO_NOVO, SESSAO_EDICAO, TENIS_NOVO, TREINO_EDICAO, TREINO_NOVO, duracaoEmTexto, intensidadeEmTexto, km,
+  modalidadeDe, ritmoDe, ritmoEmTexto,
 } from "./dominio.js";
+import { NOME_ESTACAO, chaveDoExercicio } from "./metricas.js";
 import { salvarPerfil } from "../servicos/papa/corredores.js";
 import { apagarTreino, corrigirTreino, registrarTreino } from "../servicos/papa/treinos.js";
 import { apagarSessao, editarSessao, salvarPlano } from "../servicos/papa/planos.js";
@@ -20,7 +22,7 @@ const ERROS = Object.freeze({
   NAO_ENCONTRADO: "Isso não existe (ou já saiu). Confira o id no contexto ou busque de novo.",
   DADOS_INVALIDOS: "Dados inválidos.",
   DATA_FUTURA: "O treino está com data no futuro. Confira o dia com a pessoa.",
-  SEM_MEDIDA: "Falta a distância ou o tempo. Pergunte à pessoa.",
+  SEM_MEDIDA: "Falta a medida: distância, tempo ou, na musculação, os exercícios. Pergunte à pessoa.",
   RITMO_IMPLAUSIVEL: "Distância e tempo dão um ritmo impossível: um dos dois foi entendido errado. Confirme com a pessoa.",
   POSSIVEL_DUPLICADO: "Já há um treino igual nesse dia (treino_id). Se a pessoa fez mesmo dois, repita com confirmar: true; se não, está registrado.",
   NADA_A_ATUALIZAR: "Nada para mudar.",
@@ -32,25 +34,42 @@ const limpo = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !=
 const emKm = (m) => (m === null || m === undefined ? null : `${km(m)} km`);
 const porCento = (f) => (f === null ? null : `${Math.round(f * 100)}%`);
 
+/** Na natação, metros; no resto, km. */
+const distancia = (modalidade, m) => (m && modalidade === "NATACAO" ? `${m} m` : emKm(m));
+
+/** "supino reto 3x10 60 kg"; "SkiErg 4:30". */
+const medidas = (i) => [i.series && `${i.series}x${i.repeticoes ?? duracaoEmTexto(i.duracao_s) ?? ""}`, i.distancia_m && `${i.distancia_m} m`,
+  !i.series && i.repeticoes && `${i.repeticoes} repetições`, i.carga_kg && `${i.carga_kg} kg`, (!i.series || i.repeticoes) && duracaoEmTexto(i.duracao_s)];
+export const itensEmTexto = (itens) => (itens?.length ? itens.map((i) => [i.nome ?? NOME_ESTACAO[i.estacao], ...medidas(i)].filter(Boolean).join(" ")) : null);
+
 const treinoParaModelo = (t) => limpo({
-  id: t.id, data: t.data, hora: t.hora, tipo: t.tipo, distancia: emKm(t.distancia_m), tempo: duracaoEmTexto(t.duracao_s),
-  ritmo: ritmoEmTexto(ritmoDe(t)), fc_media: t.fc_media, elevacao_m: t.elevacao_m, esforco: t.esforco, sensacao: t.sensacao, observacao: t.observacao,
+  id: t.id, data: t.data, hora: t.hora, tipo: t.tipo, atividade: t.atividade, distancia: distancia(modalidadeDe(t), t.distancia_m), tempo: duracaoEmTexto(t.duracao_s),
+  ritmo: intensidadeEmTexto(modalidadeDe(t), ritmoDe(t)), exercicios: itensEmTexto(t.exercicios), estacoes: itensEmTexto(t.estacoes), volume: t.volume_kg ? `${t.volume_kg} kg` : null, fc_media: t.fc_media, elevacao_m: t.elevacao_m, esforco: t.esforco, sensacao: t.sensacao, observacao: t.observacao,
 });
 export const sessaoParaModelo = (s) => limpo({
-  id: s.id, data: s.data, tipo: s.tipo, distancia: emKm(s.distancia_m), tempo: duracaoEmTexto(s.duracao_s), ritmo_alvo: ritmoEmTexto(s.ritmo_s),
+  id: s.id, data: s.data, tipo: s.tipo, distancia: distancia(modalidadeDe(s), s.distancia_m), tempo: duracaoEmTexto(s.duracao_s),
+  ritmo_alvo: s.ritmo_s && s.tipo === "NATACAO" ? `${duracaoEmTexto(s.ritmo_s)}/100 m` : ritmoEmTexto(s.ritmo_s),
   descricao: s.descricao, situacao: s.status,
 });
 export const tenisParaModelo = (t) => limpo({
   id: t.id, nome: t.nome, rodou: `${t.km} km`, limite: `${t.limite_km} km`, principal: t.principal, aposentado: t.aposentado,
   aviso: t.aposentado ? null : t.uso >= 1 ? "passou do limite" : t.uso >= 0.9 ? "perto do limite" : null,
 });
-const valorDoRecorde = (r, v) => (r.unidade === "m" ? emKm(v) : ritmoEmTexto(v));
+const ESCREVE = { s_km: ritmoEmTexto, s_100m: (v) => `${duracaoEmTexto(v)}/100 m`, m_h: (v) => `${Math.round(v / 100) / 10} km/h`, s: duracaoEmTexto, kg: (v) => `${v} kg` };
+const valorDoRecorde = (r, v) => (r.unidade === "m" ? distancia(r.modalidade, v) : ESCREVE[r.unidade](v));
 const recordeParaModelo = (r) => limpo({
-  recorde: r.rotulo, valor: valorDoRecorde(r, r.valor), data: r.data, anterior: r.anterior === undefined ? null : valorDoRecorde(r, r.anterior),
+  modalidade: r.modalidade, recorde: r.unidade === "kg" ? `maior carga: ${r.rotulo}` : r.rotulo, valor: valorDoRecorde(r, r.valor), data: r.data, anterior: r.anterior === undefined ? null : valorDoRecorde(r, r.anterior),
 });
+/** {BIKE: "2 treinos, 60 km, 2:10:00"}. A corrida sozinha não precisa: já está nos km. */
+const modalidadesParaModelo = (pares) => {
+  const com = pares.filter(([, m]) => m.treinos);
+  if (com.every(([c]) => c === "CORRIDA")) return null;
+  return Object.fromEntries(com.map(([c, m]) => [c, [`${m.treinos} ${m.treinos === 1 ? "treino" : "treinos"}`, m.distancia_m && distancia(c, m.distancia_m),
+    m.duracao_s && duracaoEmTexto(m.duracao_s)].filter(Boolean).join(", ")]));
+};
 export const semanaParaModelo = (s) => limpo({
-  de: s.inicio, ate: s.fim, treinos: s.treinos, rodou: emKm(s.distancia_m), sessoes_do_plano: s.planejadas || null,
-  sessoes_feitas: s.planejadas ? s.cumpridas : null, distancia_do_plano: s.planejado_m ? emKm(s.planejado_m) : null, aderencia: porCento(s.aderencia),
+  de: s.inicio, ate: s.fim, treinos: s.treinos, meta_de_treinos: s.alvo, correu: emKm(s.distancia_m), modalidades: modalidadesParaModelo(Object.entries(s.por_modalidade)), sessoes_do_plano: s.planejadas || null,
+  sessoes_feitas: s.planejadas ? s.cumpridas : null, corrida_do_plano: s.planejado_m ? emKm(s.planejado_m) : null, aderencia: porCento(s.aderencia),
 });
 const medalha = (c) => ({ nome: c.nome, por: c.descricao });
 
@@ -73,16 +92,17 @@ const panorama = (ctx) => lerPanorama(ctx.db, ctx.corredor, ctx.hoje);
 const FERRAMENTAS = {
   registrar_treino: {
     descricao: "Grava um treino que a pessoa FEZ. Devolve a sessão do plano que ele cumpriu, planejado e feito, recordes, medalhas, a semana e o " +
-      "tênis. Basta a distância ou o tempo: com um dos dois, grave já e depois pergunte o que faltou.",
+      "tênis. Basta uma medida: a distância, o tempo ou, na musculação, os exercícios. Com ela, grave já e depois pergunte o que faltou.",
     schema: TREINO_NOVO.extend({ confirmar: z.boolean().optional().describe("true só depois de a pessoa confirmar que são dois treinos iguais.") }),
     executar: async (ctx, { confirmar, ...dados }) =>
       seOk(await registrarTreino(ctx.db, ctx.corredor.id, dados, { hoje: ctx.hoje, origem: "CHAT", confirmar }), desfechoParaModelo),
   },
   corrigir_treino: {
-    descricao: "Corrige ou completa um treino já gravado. Só os campos que mudam; null apaga.",
-    schema: TREINO_EDICAO.extend({ treino_id: id("O id do treino.") }),
-    executar: async (ctx, { treino_id, ...dados }) =>
-      seOk(await corrigirTreino(ctx.db, ctx.corredor.id, treino_id, dados, { hoje: ctx.hoje }), desfechoParaModelo),
+    descricao: "Corrige ou completa um treino já gravado. Só os campos que mudam; null apaga. `exercicios` e `estacoes` trocam a lista toda; " +
+      "para somar ao que já está, use mais_exercicios e mais_estacoes.",
+    schema: TREINO_EDICAO.extend({ ...MAIS_ITENS, treino_id: id("O id do treino.") }),
+    executar: async (ctx, { treino_id, mais_exercicios, mais_estacoes, ...dados }) =>
+      seOk(await corrigirTreino(ctx.db, ctx.corredor.id, treino_id, dados, { hoje: ctx.hoje, mais: { exercicios: mais_exercicios, estacoes: mais_estacoes } }), desfechoParaModelo),
   },
   apagar_treino: {
     descricao: "Apaga um treino gravado por engano. Só quando a pessoa pedir.",
@@ -129,19 +149,35 @@ const FERRAMENTAS = {
     },
   },
   resumo: {
-    descricao: "Os números da pessoa: totais, as últimas semanas com planejado e feito, sequência, recordes e medalhas (ganhas e a próxima de cada grupo).",
+    descricao: "Os números da pessoa: totais por modalidade, as últimas semanas com planejado e feito, sequência, recordes e medalhas (ganhas e a próxima de cada grupo).",
     schema: z.strictObject({}),
     async executar(ctx) {
       const p = await panorama(ctx);
       const proximas = new Map(p.conquistas.filter((c) => !c.ganha).reverse().map((c) => [c.grupo, c]));
       return {
-        totais: limpo({ treinos: p.totais.treinos, distancia: emKm(p.totais.distancia_m), tempo: duracaoEmTexto(p.totais.duracao_s), ritmo_medio: ritmoEmTexto(p.totais.ritmo_medio_s) }),
+        totais: { treinos: p.totais.treinos, tempo: duracaoEmTexto(p.totais.duracao_s) },
+        modalidades: p.modalidades.filter((m) => m.treinos).map((m) => limpo({
+          modalidade: m.codigo, treinos: m.treinos, distancia: distancia(m.codigo, m.distancia_m || null), tempo: duracaoEmTexto(m.duracao_s || null),
+          ritmo_medio: intensidadeEmTexto(m.codigo, m.ritmo_medio_s), volume: m.volume_kg ? `${m.volume_kg} kg` : null,
+        })),
         semanas: p.semanas.slice(-6).map(semanaParaModelo),
         sequencia: { semanas: p.sequencia.atual, melhor: p.sequencia.melhor, dias_seguidos: p.sequencia.dias },
         recordes: p.recordes.map(recordeParaModelo),
         medalhas: p.conquistas.filter((c) => c.ganha).map((c) => c.nome),
         proximas_medalhas: [...proximas.values()].map((c) => ({ ...medalha(c), progresso: c.unidade === "m" ? `${km(c.atual)} de ${km(c.alvo)} km` : `${c.atual} de ${c.alvo}` })),
       };
+    },
+  },
+  ver_exercicio: {
+    descricao: "A evolução da carga de um exercício de musculação: a maior carga, o último treino e a maior carga de cada dia em que ele foi feito.",
+    schema: z.strictObject({ nome: z.string().trim().min(1).max(80).describe("O nome, ou parte dele.") }),
+    async executar(ctx, { nome }) {
+      const palavras = chaveDoExercicio(nome).split(" ");
+      const achados = (await panorama(ctx)).exercicios.filter((e) => palavras.every((x) => e.chave.includes(x)));
+      return { total: achados.length, exercicios: achados.slice(0, 5).map((e) => limpo({
+        nome: e.nome, treinos: e.treinos, maior_carga: e.melhor && limpo({ carga: `${e.melhor.carga_kg} kg`, repeticoes: e.melhor.repeticoes, data: e.melhor.data }),
+        ultimo: { data: e.ultima_data, series: itensEmTexto(e.ultima) }, historico: e.pontos.slice(-10).map((x) => `${x.data}: ${x.carga_kg} kg`),
+      })) };
     },
   },
   registrar_dor: {

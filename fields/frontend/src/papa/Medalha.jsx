@@ -1,12 +1,13 @@
 import { dataLonga, progresso } from "./formato.js";
 import styles from "./Medalha.module.css";
 
-const NUMERO = { DISTANCIA: (c) => c.alvo / 1000, TOTAL: (c) => c.alvo / 1000, SEQUENCIA: (c) => c.alvo };
-const SIMBOLO = { PRIMEIRO_TREINO: "1º", SEMANA_PERFEITA: "7/7", MADRUGADOR: "5h", PRIMEIRA_PROVA: "Nº", DE_VOLTA: "↺" };
+const emKm = (c) => c.alvo / 1000;
+const NUMERO = { DISTANCIA: emKm, TOTAL: emKm, BIKE: emKm, NADO: emKm };
+const SIMBOLO = { PRIMEIRO_TREINO: "1º", SEMANA_PERFEITA: "7/7", MADRUGADOR: "5h", HYROX_INTEIRO: "8/8", PRIMEIRA_PROVA: "Nº", DE_VOLTA: "↺" };
 
 /** A medalha de prova: fita e disco. Bloqueada, só o contorno, com o que falta. */
 export function Medalha({ c, compacta = false }) {
-  const marca = SIMBOLO[c.codigo] ?? NUMERO[c.codigo.split("_")[0]](c);
+  const marca = SIMBOLO[c.codigo] ?? NUMERO[c.codigo.split("_")[0]]?.(c) ?? c.alvo;
   return (
     <li className={`${styles.medalha} ${c.ganha ? styles.ganha : ""} ${compacta ? styles.compacta : ""}`}>
       <svg viewBox="0 0 80 96" aria-hidden="true">

@@ -3,13 +3,22 @@
 
 import { v4 as uuidv4 } from "uuid";
 import { recusa, sucesso } from "../../lib/erros.js";
-import { TREINO_EDICAO, TREINO_NOVO, conferirTreino, ehCorrida, invalido, paraColunas, validar } from "../../papa/dominio.js";
-import { casarSessao, recordes, recordesBatidos } from "../../papa/metricas.js";
+import { TREINO_EDICAO, TREINO_NOVO, conferirTreino, ehCorrida, invalido, itensParaColuna, paraColunas, semSobras, validar } from "../../papa/dominio.js";
+import { casarSessao, chaveDoExercicio, recordes, recordesBatidos } from "../../papa/metricas.js";
 import { comCorredor } from "./corredores.js";
 import { reconciliar } from "./panorama.js";
 
 const COLUNAS = ["data", "hora", "tipo", "distancia_m", "duracao_s", "fc_media", "elevacao_m", "esforco", "sensacao", "observacao",
-  "tenis_id", "sessao_id", "fora_do_plano"];
+  "atividade", "exercicios", "estacoes", "tenis_id", "sessao_id", "fora_do_plano"];
+
+const EM_JSON = new Set(["exercicios", "estacoes"]);
+/** O pg faria de uma lista um array do Postgres; a coluna é jsonb. */
+const valores = (t) => COLUNAS.map((k) => (EM_JSON.has(k) && t[k] ? JSON.stringify(t[k]) : t[k] ?? null));
+
+/** O que faz de dois treinos o mesmo treino contado duas vezes. */
+const assinatura = (t) => JSON.stringify([t.data, t.tipo, t.distancia_m ?? null, t.duracao_s ?? null, chaveDoExercicio(t.atividade),
+  (t.exercicios ?? []).map((e) => [chaveDoExercicio(e.nome), e.series, e.repeticoes ?? 0, e.carga_kg ?? 0, e.duracao_s ?? 0]),
+  (t.estacoes ?? []).map((e) => [e.estacao, e.duracao_s ?? 0, e.distancia_m ?? 0, e.repeticoes ?? 0])]);
 
 const sessoesLivres = async (db, corredorId, exceto = null) => (await db.query(
   `SELECT s.* FROM papa_sessoes s JOIN papa_planos p ON p.id = s.plano_id
@@ -52,10 +61,10 @@ function desfecho(depois, id, recordesDeAntes) {
 }
 
 const vivos = async (db, corredorId) =>
-  (await db.query("SELECT id, data, tipo, distancia_m, duracao_s FROM papa_treinos WHERE corredor_id = $1 AND deleted_at IS NULL", [corredorId])).rows;
+  (await db.query("SELECT id, data, tipo, distancia_m, duracao_s, atividade, exercicios, estacoes FROM papa_treinos WHERE corredor_id = $1 AND deleted_at IS NULL", [corredorId])).rows;
 
 /**
- * Registra. Um treino igual (dia, distância e tempo) já gravado vira a recusa POSSIVEL_DUPLICADO, a não
+ * Registra. Um treino igual (dia, tipo, medidas e exercícios) já gravado vira a recusa POSSIVEL_DUPLICADO, a não
  * ser com `confirmar`: a pessoa conta o mesmo treino por áudio e depois por texto.
  */
 export async function registrarTreino(db, corredorId, dados, { hoje, origem, confirmar = false }) {
@@ -67,8 +76,7 @@ export async function registrarTreino(db, corredorId, dados, { hoje, origem, con
   if (!c.ok) return c;
   return comCorredor(db, corredorId, async (cx, corredor) => {
     const antes = await vivos(cx, corredorId);
-    const igual = antes.find((t) => t.data === novo.data && t.tipo === novo.tipo &&
-      t.distancia_m === (novo.distancia_m ?? null) && t.duracao_s === (novo.duracao_s ?? null));
+    const igual = antes.find((t) => assinatura(t) === assinatura(novo));
     if (igual && !confirmar) return { ...recusa("POSSIVEL_DUPLICADO"), treino_id: igual.id };
     const rt = await resolverTenis(cx, corredorId, novo, tenis);
     if (!rt.ok) return rt;
@@ -77,22 +85,28 @@ export async function registrarTreino(db, corredorId, dados, { hoje, origem, con
     const linha = { ...novo, tenis_id: rt.id, sessao_id: rs.id };
     await cx.query(
       `INSERT INTO papa_treinos (id, corredor_id, origem, ${COLUNAS.join(", ")}) VALUES ($1,$2,$3,${COLUNAS.map((_, i) => `$${i + 4}`).join(",")})`,
-      [linha.id, corredorId, origem, ...COLUNAS.map((k) => linha[k] ?? null)]
+      [linha.id, corredorId, origem, ...valores(linha)]
     );
     return sucesso(desfecho(await reconciliar(cx, corredor, hoje), linha.id, recordes(antes)));
   });
 }
 
-/** Corrige. Mudou o dia, o tipo ou a distância, o treino procura de novo a sessão dele. */
-export async function corrigirTreino(db, corredorId, treinoId, dados, { hoje }) {
+/**
+ * Corrige; `mais` = {exercicios, estacoes} soma ao que já está, dentro da trava do corredor. Mudou o dia, o tipo ou a distância, o treino procura
+ * de novo a sessão dele.
+ */
+export async function corrigirTreino(db, corredorId, treinoId, dados, { hoje, mais = {} }) {
   const v = validar(TREINO_EDICAO, dados);
   if (!v.ok) return v;
   const mudou = paraColunas(v.valor);
-  if (Object.keys(mudou).length === 0) return recusa("NADA_A_ATUALIZAR");
+  const somar = Object.entries(mais).filter(([, itens]) => itens?.length);
+  if (Object.keys(mudou).length + somar.length === 0) return recusa("NADA_A_ATUALIZAR");
   return comCorredor(db, corredorId, async (cx, corredor) => {
     const { rows: [atual] } = await cx.query("SELECT * FROM papa_treinos WHERE id = $1 AND corredor_id = $2 AND deleted_at IS NULL", [treinoId, corredorId]);
     if (!atual) return recusa("NAO_ENCONTRADO");
-    const novo = { ...atual, ...mudou };
+    // Só o que JÁ estava sobra calado na troca de tipo; o que veio agora e não cabe é recusado abaixo.
+    const novo = { ...(mudou.tipo ? semSobras({ ...atual, tipo: mudou.tipo }) : atual), ...mudou };
+    for (const [k, itens] of somar) novo[k] = [...(novo[k] ?? []), ...itensParaColuna(itens)];
     if (mudou.sessao_id) novo.fora_do_plano = false;
     else if (mudou.sessao_id === null && mudou.fora_do_plano === undefined) novo.fora_do_plano = true;
     const c = conferirTreino(novo, hoje);
@@ -110,7 +124,7 @@ export async function corrigirTreino(db, corredorId, treinoId, dados, { hoje }) 
     }
     const antes = await vivos(cx, corredorId);
     await cx.query(`UPDATE papa_treinos SET ${COLUNAS.map((k, i) => `${k} = $${i + 2}`).join(", ")} WHERE id = $1`,
-      [treinoId, ...COLUNAS.map((k) => novo[k] ?? null)]);
+      [treinoId, ...valores(novo)]);
     return sucesso(desfecho(await reconciliar(cx, corredor, hoje), treinoId, recordes(antes)));
   });
 }

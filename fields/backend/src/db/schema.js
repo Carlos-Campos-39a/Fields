@@ -502,6 +502,15 @@ export const DDL_PAPA = `
     CREATE INDEX IF NOT EXISTS papa_treinos_corredor_idx ON papa_treinos (corredor_id, data) WHERE deleted_at IS NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS papa_treinos_sessao_idx ON papa_treinos (sessao_id) WHERE deleted_at IS NULL;
 
+    -- As outras modalidades: só acrescenta coluna e alarga a lista de tipos; o que já está gravado não muda.
+    ALTER TABLE papa_treinos ADD COLUMN IF NOT EXISTS atividade  TEXT;
+    ALTER TABLE papa_treinos ADD COLUMN IF NOT EXISTS exercicios JSONB;
+    ALTER TABLE papa_treinos ADD COLUMN IF NOT EXISTS estacoes   JSONB;
+    ALTER TABLE papa_treinos DROP CONSTRAINT IF EXISTS papa_treinos_tipo_check;
+    ALTER TABLE papa_treinos ADD  CONSTRAINT papa_treinos_tipo_check CHECK (tipo IN (${listaSql(TIPOS_TREINO)}));
+    ALTER TABLE papa_sessoes DROP CONSTRAINT IF EXISTS papa_sessoes_tipo_check;
+    ALTER TABLE papa_sessoes ADD  CONSTRAINT papa_sessoes_tipo_check CHECK (tipo IN (${listaSql(TIPOS_TREINO)}));
+
     CREATE TABLE IF NOT EXISTS papa_dores (
       id           TEXT PRIMARY KEY,
       corredor_id  TEXT        NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,

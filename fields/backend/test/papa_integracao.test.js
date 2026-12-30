@@ -227,3 +227,50 @@ test("tênis e dores: o único tênis pega os treinos, o usado se aposenta, a do
     assert.equal((await c.pool.query("SELECT COUNT(*)::int AS n FROM papa_treinos")).rows[0].n, 0);
   });
 });
+
+test("academia por mensagens: o exercício seguinte entra no mesmo treino, e a carga vira recorde", { skip }, async () => {
+  let deHoje;
+  const supino = (carga_kg) => ({ nome: "Supino reto", series: 3, repeticoes: 10, carga_kg });
+  await cenario([
+    { content: [ferramenta("registrar_treino", { data: "2027-01-14", tipo: "FORCA", atividade: "peito", exercicios: [supino(62.5)] })] }, fim,
+    () => ({ content: [ferramenta("corrigir_treino", { treino_id: deHoje, mais_exercicios: [{ nome: "Prancha", series: 3, duracao: "0:01:00" }] }), ferramenta("ver_exercicio", { nome: "supino" })] }), fim,
+  ], async (c) => {
+    const base = `/papa/corredores/${await chegar(c)}`;
+    await c.api("POST", `${base}/treinos`, { data: "2027-01-12", tipo: "FORCA", exercicios: [supino(60)] });
+    await c.zap(ANA, "supino 3x10 com 62 e meio");
+    const d = resultado(c.cliente.chamadas[1]);
+    assert.deepEqual(d.recordes_batidos, [{ modalidade: "FORCA", recorde: "maior carga: Supino reto", valor: "62.5 kg", data: "2027-01-14", anterior: "60 kg" }]);
+    deHoje = d.treino.id;
+    await c.zap(ANA, "prancha 3 de 1 minuto");
+    const ctx = contexto(c.cliente.chamadas[2]);
+    assert.deepEqual([ctx.exercicios_conhecidos, ctx.ultimos_treinos[0].exercicios], [["Supino reto"], ["Supino reto 3x10 62.5 kg"]]);
+    assert.deepEqual(resultado(c.cliente.chamadas[3]).treino.exercicios, ["Supino reto 3x10 62.5 kg", "Prancha 3x1:00"]);
+    assert.deepEqual(resultado(c.cliente.chamadas[3], 1).exercicios[0].historico, ["2027-01-12: 60 kg", "2027-01-14: 62.5 kg"]);
+    const p = await c.ficha();
+    assert.deepEqual([p.treinos.length, p.treinos[1].volume_kg, p.semana.distancia_m, p.exercicios.length], [2, 1875, 0, 2]);
+  });
+});
+
+test("tela: modalidades gravam, repetem pedindo confirmação e trocam de tipo sem deixar sobra", { skip }, async () => {
+  await cenario([], async (c) => {
+    const base = `/papa/corredores/${await chegar(c)}`;
+    await c.api("POST", `${base}/tenis`, { nome: "Azul" });
+    const grava = (t) => c.api("POST", `${base}/treinos`, { data: "2027-01-13", ...t });
+    const perna = { tipo: "FORCA", exercicios: [{ nome: "Agachamento", series: 4, repeticoes: 8, carga_kg: 80 }] };
+    const { json: r } = await grava(perna);
+    assert.equal((await grava({ tipo: "FORCA", exercicios: [{ nome: "Remada", series: 3, repeticoes: 10, carga_kg: 50 }] })).status, 201, "outro treino no mesmo dia");
+    assert.equal((await grava(perna)).json.codigo, "POSSIVEL_DUPLICADO");
+    assert.equal((await grava({ tipo: "BIKE", distancia_km: 30, duracao: "1:00:00" })).json.tenis, null);
+    const { json: h } = await grava({ tipo: "HYROX", duracao: "20:00", estacoes: [{ estacao: "SKIERG", duracao: "4:30" }, { estacao: "CORRIDA", distancia_m: 1000, duracao: "5:00" }] });
+    assert.deepEqual(h.treino.estacoes, [{ estacao: "SKIERG", duracao_s: 270 }, { estacao: "CORRIDA", duracao_s: 300, distancia_m: 1000 }]);
+    assert.deepEqual((await grava({ tipo: "LEVE", distancia_km: 5, estacoes: [{ estacao: "REMO" }] })).json.campos, ["estacoes"]);
+
+    assert.equal((await c.api("PATCH", `${base}/treinos/${r.treino.id}`, { tipo: "OUTRO", atividade: "Yoga", exercicios: null, duracao: "50:00" })).json.treino.exercicios, null);
+    assert.equal((await c.api("PATCH", `${base}/treinos/${h.treino.id}`, { tipo: "LEVE", distancia_km: 4 })).json.treino.estacoes, null);
+    const p = await c.ficha();
+    assert.equal(p.tenis[0].km, 0);
+    assert.deepEqual(p.modalidades.filter((m) => m.treinos).map((m) => m.codigo), ["CORRIDA", "FORCA", "BIKE", "OUTRO"]);
+    await initDB(c.pool);
+    assert.equal((await c.ficha()).treinos.length, p.treinos.length, "subir de novo não mexe no que está gravado");
+  });
+});

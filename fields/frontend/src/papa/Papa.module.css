@@ -59,6 +59,13 @@
 .cuidados small { display: block; margin-top: 2px; color: var(--text-3); font-size: var(--fs-xs); }
 .cuidados button span { flex: none; }
 
+.modalidades { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--sp-3); margin-bottom: var(--sp-6); list-style: none; }
+.modalidades a { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-items: center; height: 100%; padding: var(--sp-3) var(--sp-4); border-radius: var(--radius-lg); background: var(--surface); color: var(--text); text-decoration: none; }
+.modalidades a:hover { background: var(--surface-2); }
+.modalidades b { font: 700 19px/1.1 var(--font-serif); }
+.modalidades svg { color: var(--papa-barra); }
+.modalidades small { grid-column: 1 / -1; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.4; }
+
 /* ── Treinos ── */
 .treinos { list-style: none; }
 .treinos li { display: flex; align-items: center; gap: var(--sp-2); border-bottom: 1px solid var(--border); }
@@ -106,6 +113,9 @@
 /* ── Conquistas e tênis ── */
 .recordes { max-width: 1160px; margin: 0 auto; padding: var(--sp-6) var(--sp-5); }
 .recordes h1 { font: 700 36px/1.05 var(--font-serif); }
+.recordes h2 { display: flex; align-items: baseline; justify-content: space-between; margin-top: var(--sp-6); font: 700 24px/1.1 var(--font-serif); }
+.recordes h2 a { color: var(--papa-na-pista-2); font: var(--fs-sm) var(--font-ui); }
+.recordes h2 + dl { margin-top: var(--sp-3); }
 .recordes p { margin-top: var(--sp-2); color: var(--papa-na-pista-2); }
 .recordes dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: var(--sp-5); margin-top: var(--sp-5); }
 .recordes dl > div { display: flex; flex-direction: column; justify-content: space-between; padding-top: var(--sp-3); border-top: 2px solid var(--papa-raia); }
@@ -142,6 +152,7 @@
   .duas > section, .mes { padding-inline: var(--sp-4); }
   .recordes dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-4); }
   .recordes dd { font-size: 30px; }
+  .modalidades { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lidas li { grid-template-columns: 84px minmax(0, 1fr) auto; }
   .lidas small { grid-column: 1 / -1; grid-row: 2; }
 }

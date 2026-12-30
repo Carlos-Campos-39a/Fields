@@ -12,7 +12,10 @@ import { segundaDe } from "./metricas.js";
 
 const DIAS = ["seg", "ter", "qua", "qui", "sex", "sab", "dom"];
 const TIPOS = [
-  ["FORCA", /\b(forca|fortalecimento|musculacao|academia)\b/],
+  ["HYROX", /\bhyrox\b/],
+  ["NATACAO", /\b(natacao|nadar|nado|piscina)\b/],
+  ["BIKE", /\b(bike|bicicleta|pedal|pedalar|ciclismo|spinning)\b/],
+  ["FORCA", /\b(forca|fortalecimento|musculacao|academia|crossfit|funcional)\b/],
   ["PROVA", /\b(prova|corrida alvo)\b/],
   ["REGENERATIVO", /\b(regenerativ[oa]|recuperacao|solto)\b/],
   ["INTERVALADO", /\b(intervalado|tiros?|fartlek)\b|\b\d+\s*x\s*\d/],
@@ -20,6 +23,9 @@ const TIPOS = [
   ["LONGO", /\b(longo|longao)\b/],
   ["RITMO", /\b(ritmo|tempo run|limiar|progressivo)\b/],
 ];
+const CORRIDA = /\b(leve|rodagem|trote|corrida|correr)\b/;
+/** Só quando a linha não fala de corrida: "6 km leve + alongamento" é a corrida. */
+const OUTRO = /\b(yoga|pilates|caminhada|alongamento|mobilidade|futebol|volei|beach tennis|danca|luta|boxe|jiu.?jitsu|muay.?thai)\b/;
 
 const dois = (n) => String(n).padStart(2, "0");
 
@@ -53,7 +59,9 @@ function sessaoDaLinha(linha, segunda) {
   // o total depende de trotes e pausas que a linha não diz.
   const series = /\d+\s*x\s*\d/.test(resto);
   const medidas = series ? "" : resto.replace(ritmo?.[0] ?? "", " ");
+  const tipo = TIPOS.find(([, re]) => re.test(resto))?.[0] ?? (OUTRO.test(resto) && !CORRIDA.test(resto) ? "OUTRO" : null);
   const kms = [...medidas.matchAll(/(\d+(?:[.,]\d+)?)\s*(?:km|k)\b/g)];
+  const metros = tipo === "NATACAO" && !kms.length ? /\b(\d{1,2}\.\d{3}|\d{2,5})\s*(?:m|metros)\b/.exec(medidas) : null;
   const km = kms.length === 1 ? kms[0] : null;
   const horas = /\b(\d{1,2})\s*h\s*(\d{1,2})?/.exec(medidas);
   const minutos = /\b(\d{1,3})\s*(?:min|')/.exec(medidas);
@@ -61,14 +69,14 @@ function sessaoDaLinha(linha, segunda) {
   if (!series && !kms.length && !total && /\b(descanso|folga|off)\b/.test(resto)) return { descanso: true };
   const v = SESSAO_NOVA.safeParse({
     data,
-    tipo: TIPOS.find(([, re]) => re.test(resto))?.[0] ?? "LEVE",
-    distancia_km: km ? Number(km[1].replace(",", ".")) : null,
+    tipo: tipo ?? "LEVE",
+    distancia_km: km ? Number(km[1].replace(",", ".")) : metros ? Number(metros[1].replace(".", "")) / 1000 : null,
     duracao: total ? `${Math.floor(total / 60)}:${dois(total % 60)}:00` : null,
     ritmo: ritmo?.[1] ?? null,
     descricao: semODia(linha).slice(0, 500) || null,
   });
   // Uma linha com data mas sem nada de treino ("12/01 dentista") não vira sessão calada.
-  const temTreino = kms.length || total || series || TIPOS.some(([, re]) => re.test(resto)) || /\b(leve|rodagem|trote|corrida)\b/.test(resto);
+  const temTreino = kms.length || total || series || tipo || CORRIDA.test(resto);
   return v.success && temTreino ? { sessao: v.data } : null;
 }
 

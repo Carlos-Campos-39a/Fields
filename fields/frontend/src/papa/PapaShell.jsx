@@ -5,6 +5,7 @@ import { Espera } from "../pat/pecas.jsx";
 import { useDados } from "../pat/usePat.js";
 import { EmptyState, Icon } from "../ui/index.js";
 import { Conquistas } from "./Conquistas.jsx";
+import { Modalidades } from "./Modalidades.jsx";
 import { Painel } from "./Painel.jsx";
 import { Plano } from "./Plano.jsx";
 import { Tenis } from "./Tenis.jsx";
@@ -16,14 +17,15 @@ const SECOES = [
   { chave: "", rotulo: "Painel", Tela: Painel },
   { chave: "treinos", rotulo: "Treinos", Tela: Treinos },
   { chave: "plano", rotulo: "Plano", Tela: Plano },
+  { chave: "modalidades", rotulo: "Modalidades", Tela: Modalidades },
   { chave: "conquistas", rotulo: "Conquistas", Tela: Conquistas },
   { chave: "tenis", rotulo: "Tênis", Tela: Tenis },
 ];
 
 /** A casca do Papa-léguas: outro produto, com marca e navegação próprias, dentro da sessão do Fields'. */
 export function PapaShell({ rota }) {
-  usePapaMarca("Papa-léguas · Corrida");
-  const [secao = ""] = (rota.id ?? "").split("/");
+  usePapaMarca("Papa-léguas · Treinos");
+  const [secao = "", sub] = (rota.id ?? "").split("/");
   const atual = SECOES.find((s) => s.chave === secao) ?? SECOES[0];
   const { dados: lista, erro, recarregar } = useDados(api.papa.corredores, "corredores", 30_000);
   const [escolhido, setEscolhido] = useState(corredorSalvo);
@@ -50,7 +52,7 @@ export function PapaShell({ rota }) {
         </div>
       </header>
       {!lista ? <Espera erro={erro} aoTentar={recarregar} />
-        : corredor ? <DoCorredor key={corredor.id} id={corredor.id} Tela={atual.Tela} />
+        : corredor ? <DoCorredor key={corredor.id} id={corredor.id} Tela={atual.Tela} sub={sub} />
           : (
             <EmptyState icon="footprints" title="Ninguém na pista ainda"
               description="Mande “Oi Papa-léguas” no WhatsApp e conte um treino. Ele aparece aqui na hora." />
@@ -60,7 +62,7 @@ export function PapaShell({ rota }) {
 }
 
 /** Uma leitura só traz o corredor inteiro: trocar de aba não espera a rede. */
-function DoCorredor({ id, Tela }) {
+function DoCorredor({ id, Tela, sub }) {
   const { dados: p, erro, recarregar } = useDados(() => api.papa.corredor(id), id, 15_000);
-  return p ? <Tela p={p} id={id} recarregar={recarregar} /> : <Espera erro={erro} aoTentar={recarregar} />;
+  return p ? <Tela p={p} id={id} sub={sub} recarregar={recarregar} /> : <Espera erro={erro} aoTentar={recarregar} />;
 }

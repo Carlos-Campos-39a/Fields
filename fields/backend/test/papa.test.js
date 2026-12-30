@@ -7,11 +7,11 @@ import { gerarHashSenha } from "../src/auth/sessao.js";
 import { assinar } from "../src/integracoes/leschats.js";
 import { definirSaida } from "../src/lib/log.js";
 import { avaliarConquistas, CONQUISTAS } from "../src/papa/conquistas.js";
-import { TREINO_NOVO, conferirTreino, duracaoEmTexto, paraColunas, ritmoEmTexto, segundosDe, validar } from "../src/papa/dominio.js";
+import { ESTACOES, TREINO_NOVO, conferirTreino, duracaoEmTexto, intensidadeEmTexto, paraColunas, ritmoEmTexto, segundosDe, validar } from "../src/papa/dominio.js";
 import { FERRAMENTAS_CLAUDE } from "../src/papa/ferramentas.js";
 import { lerPlano } from "../src/papa/leitorDePlano.js";
 import {
-  casarSessao, diasSeguidos, recordes, recordesBatidos, resumoDaSemana, segundaDe, semanasAte, sequenciaDeSemanas, sessoesComStatus, totais,
+  casarSessao, diasSeguidos, evolucaoDeCargas, hyroxCompleto, quadroDeEstacoes, recordes, recordesBatidos, resumoDaSemana, segundaDe, semanasAte, sequenciaDeSemanas, sessoesComStatus, totais, totaisPorModalidade, volumeDe,
 } from "../src/papa/metricas.js";
 
 definirSaida(() => {});
@@ -121,6 +121,68 @@ Obs: beber água`, "2027-01-13");
   const datas = lerPlano("28/12 5km\n02/01 10 km\n2027-02-01\tLongo\t18 km\n15/03/27 prova 21 km\n10/01 dentista\n31/02 5 km", "2026-12-28");
   assert.deepEqual(datas.sessoes.map((s) => [s.data, s.tipo]), [["2026-12-28", "LEVE"], ["2027-01-02", "LEVE"], ["2027-02-01", "LONGO"], ["2027-03-15", "PROVA"]]);
   assert.equal(datas.ignoradas.length, 2);
+});
+
+const musc = (data, ...ex) => treino(data, null, null, { tipo: "FORCA", exercicios: ex.map(([nome, series, repeticoes, carga_kg]) => ({ nome, series, repeticoes, carga_kg })) });
+const circuito = (data, min, tempos = {}, extra = {}) => treino(data, null, min, {
+  tipo: "HYROX", estacoes: Object.keys(ESTACOES).map((estacao) => ({ estacao, duracao_s: tempos[estacao] ?? 300 })), ...extra,
+});
+
+test("modalidades: a medida mínima, a faixa de cada uma e o que só cabe em um tipo", () => {
+  const confere = (d) => conferirTreino({ data: HOJE, ...d }, HOJE);
+  const ex = [{ nome: "Supino", series: 3 }];
+  assert.equal(confere({ tipo: "FORCA", exercicios: ex }).ok, true, "exercício já é medida");
+  assert.equal(confere({ tipo: "BIKE", distancia_m: 40000, duracao_s: 4800 }).ok, true, "30 km/h não é ritmo de corrida");
+  assert.equal(confere({ tipo: "LEVE", distancia_m: 40000, duracao_s: 4800 }).motivo, "RITMO_IMPLAUSIVEL");
+  assert.equal(confere({ tipo: "NATACAO", distancia_m: 1500, duracao_s: 1800 }).ok, true);
+  assert.equal(confere({ tipo: "NATACAO", distancia_m: 15000, duracao_s: 1800 }).motivo, "RITMO_IMPLAUSIVEL", "1500 m gravado como 15 km");
+  assert.deepEqual(confere({ tipo: "LEVE", distancia_m: 5000, exercicios: ex }).campos, ["exercicios"]);
+  assert.deepEqual(confere({ tipo: "FORCA", exercicios: ex, estacoes: [{ estacao: "REMO" }] }).campos, ["estacoes"]);
+  assert.deepEqual([["CORRIDA", 330], ["BIKE", 120], ["NATACAO", 1200], ["FORCA", 330]].map((a) => intensidadeEmTexto(...a)), ["5:30/km", "30 km/h", "2:00/100 m", null]);
+  assert.deepEqual(paraColunas({ exercicios: [{ nome: "Prancha", series: 3, repeticoes: null, duracao: "0:01:00" }], estacoes: [] }),
+    { exercicios: [{ nome: "Prancha", series: 3, duracao_s: 60 }], estacoes: null });
+});
+
+test("modalidades: os km de corrida ficam só de corrida, e todo treino conta para a semana", () => {
+  const plano = [sessao("2027-01-04", 5), sessao("2027-01-06", 5), sessao("2027-01-08", 5), sessao("2027-01-10", 5)];
+  const t = [treino("2027-01-04", 5, 30, { sessao_id: plano[0].id }), treino("2027-01-05", 40, 80, { tipo: "BIKE" }), treino("2027-01-07", 1.5, 30, { tipo: "NATACAO" }), musc("2027-01-08", ["Supino", 3, 10, 60])];
+  const s = resumoDaSemana("2027-01-04", { treinos: t, sessoes: sessoesComStatus(plano, t, HOJE) });
+  assert.deepEqual([s.distancia_m, s.planejado_m, s.alvo, s.cumprida, s.aderencia, s.perfeita], [5000, 20000, 4, true, 0.25, false]);
+  assert.deepEqual(s.por_modalidade.BIKE, { treinos: 1, distancia_m: 40000, duracao_s: 4800, planejado_m: 0 });
+  assert.equal(resumoDaSemana("2027-01-04", { treinos: t.slice(0, 3), sessoes: sessoesComStatus(plano, t, HOJE) }).cumprida, false);
+  assert.deepEqual([totais(t).distancia_m, totais(t).treinos], [5000, 4]);
+  assert.deepEqual(totaisPorModalidade(t).map((m) => [m.codigo, m.treinos]), [["CORRIDA", 1], ["FORCA", 1], ["BIKE", 1], ["NATACAO", 1], ["HYROX", 0], ["OUTRO", 0]]);
+  assert.equal(recordes(t).find((r) => r.codigo === "MAIS_LONGO").valor, 5000);
+  assert.equal(casarSessao(treino("2027-01-06", 5, 15, { tipo: "BIKE" }), plano), null, "pedal não cumpre corrida");
+});
+
+test("cargas: o mesmo exercício com outra grafia é um só, e a carga maior é recorde", () => {
+  const t = [musc("2027-01-04", ["Supino Reto", 3, 10, 60], ["Barra fixa", 4, 8]), musc("2027-01-06", ["supino reto", 3, 10, 60], ["supino reto", 1, 6, 62.5])];
+  const [supino, barra] = evolucaoDeCargas(t);
+  assert.deepEqual([supino.treinos, supino.melhor.carga_kg, supino.melhor.repeticoes, supino.pontos.map((p) => p.carga_kg)], [2, 62.5, 6, [60, 62.5]]);
+  assert.deepEqual([barra.melhor, barra.pontos], [null, []], "sem carga não há recorde de carga");
+  assert.deepEqual(t.map(volumeDe), [1800, 2175]);
+  assert.deepEqual(recordesBatidos(recordes(t.slice(0, 1)), recordes(t)).map((r) => [r.unidade, r.anterior, r.valor]), [["kg", 60, 62.5]]);
+});
+
+test("recordes de bike, natação e Hyrox: cada um no seu sentido, e estação encurtada não vale", () => {
+  const antes = [treino("2027-01-04", 20, 60, { tipo: "BIKE" }), treino("2027-01-05", 1, 20, { tipo: "NATACAO" }), circuito("2027-01-06", 90, { REMO: 250 })];
+  const depois = [...antes, treino("2027-01-07", 20, 40, { tipo: "BIKE" }), treino("2027-01-08", 1, 18, { tipo: "NATACAO" }), circuito("2027-01-09", 85, { SKIERG: 280 }),
+    treino("2027-01-10", null, 10, { tipo: "HYROX", estacoes: [{ estacao: "REMO", distancia_m: 500, duracao_s: 110 }] })];
+  assert.deepEqual(recordesBatidos(recordes(antes), recordes(depois)).map((r) => [r.codigo, r.anterior, r.valor]),
+    [["BIKE_VELOCIDADE_20K", 20000, 30000], ["NADO_RITMO_400", 120, 108], ["NADO_RITMO_1000", 120, 108], ["HYROX_COMPLETO", 5400, 5100], ["ESTACAO_SKIERG", 300, 280]]);
+  assert.deepEqual([hyroxCompleto(depois[5]), hyroxCompleto(depois[6]), hyroxCompleto(circuito(HOJE, 30, {}, { distancia_m: 4000 }))], [true, false, false]);
+  const remo = quadroDeEstacoes(depois).find((e) => e.codigo === "REMO");
+  assert.deepEqual([remo.vezes, remo.ultima_s, remo.ultima_data], [3, 300, "2027-01-09"]);
+  const c = Object.fromEntries(avaliarConquistas({ treinos: depois, totais: totais(depois), sequencia: { melhor: 0 }, dores: [],
+    semanas: semanasAte(HOJE, { treinos: depois, sessoes: [] }) }).map((x) => [x.codigo, x]));
+  assert.deepEqual(["HYROX_ESTACOES", "HYROX_INTEIRO", "NADO_1K", "BIKE_50K", "FORCA_1", "MULTIESPORTE", "DISTANCIA_5K"].map((k) => c[k].ganha), [true, true, true, false, false, true, false]);
+});
+
+test("plano colado: as outras modalidades, com a natação em metros", () => {
+  const { sessoes } = lerPlano("seg natação 1.500 m\nter bike 40 km\nqua hyrox: 4x remo e wall balls\nqui yoga 50 min\nsex 6 km leve + alongamento\nsab nadar 800m em 20 min", "2027-01-11");
+  assert.deepEqual(sessoes.map((s) => [s.tipo, s.distancia_km, s.duracao]),
+    [["NATACAO", 1.5, null], ["BIKE", 40, null], ["HYROX", null, null], ["OUTRO", null, "0:50:00"], ["LEVE", 6, null], ["NATACAO", 0.8, "0:20:00"]]);
 });
 
 test("ferramentas: esquemas estritos, e nenhuma aceita dizer de quem são os dados", () => {

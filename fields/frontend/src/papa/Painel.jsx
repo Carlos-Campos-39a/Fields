@@ -9,7 +9,7 @@ import { Medalha } from "./Medalha.jsx";
 import { Pista } from "./Pista.jsx";
 import { Semanas } from "./Semanas.jsx";
 import { LinhaDeTreino } from "./Treinos.jsx";
-import { TIPO, alvo, comKm, dataCurta, detalhe, diasEntre, quando } from "./formato.js";
+import { MODALIDADES, TIPO, alvo, comKm, dataCurta, detalhe, diasEntre, quando, resumoDaModalidade } from "./formato.js";
 import { linkPapa } from "./usePapa.js";
 import styles from "./Papa.module.css";
 
@@ -17,7 +17,7 @@ const semanas = (n) => `${n} ${n === 1 ? "semana" : "semanas"}`;
 
 const CAMPOS_META = [
   { nome: "objetivo", rotulo: "Objetivo", largo: true, ajuda: "O Papa-léguas leva isto em conta ao comentar." },
-  { nome: "meta_treinos_semana", rotulo: "Treinos por semana", tipo: "numero", ajuda: "Vale para a sequência nas semanas sem plano." },
+  { nome: "meta_treinos_semana", rotulo: "Treinos por semana", tipo: "numero", ajuda: "De qualquer modalidade. Vale nas semanas sem plano." },
 ];
 const CAMPOS_DOR = [
   { nome: "parte", rotulo: "Onde dói", obrigatorio: true },
@@ -43,6 +43,7 @@ export function Painel({ p, id, recarregar }) {
   const quase = p.conquistas.filter((c) => !c.ganha).sort((a, b) => b.atual / b.alvo - a.atual / a.alvo).slice(0, ganhas.length ? 1 : 3);
   const gastos = p.tenis.filter((t) => !t.aposentado && t.uso >= 0.9);
   const faltam = p.plano?.prova_data ? diasEntre(p.hoje, p.plano.prova_data) : -1;
+  const praticadas = MODALIDADES.filter((m) => p.modalidades.some((x) => x.codigo === m.codigo && x.treinos));
   const fechar = () => setForm(null);
 
   async function passou(d) {
@@ -54,7 +55,7 @@ export function Painel({ p, id, recarregar }) {
     <>
       <section className={styles.cartaz}>
         <div className={styles.cartazDentro}>
-          <Pista semana={p.semana} meta={p.meta} />
+          <Pista semana={p.semana} />
           <div className={styles.sequencia}>
             <h1><Icon name="flame" size={44} />{p.sequencia.atual > 0 ? `${semanas(p.sequencia.atual)} em sequência` : "Sequência na largada"}</h1>
             <p>{recado(p)}</p>
@@ -87,8 +88,20 @@ export function Painel({ p, id, recarregar }) {
             {[p.corredor.perfil.objetivo ?? p.plano?.nome, faltam > 0 && `${faltam} ${faltam === 1 ? "dia" : "dias"} para a prova`, faltam === 0 && "A prova é hoje"].filter(Boolean).join(" · ")}
           </p>
         )}
+        {praticadas.some((m) => m.codigo !== "CORRIDA") && (
+          <ul className={styles.modalidades} aria-label="Esta semana, por modalidade">
+            {praticadas.map((m) => {
+              const s = p.semana.por_modalidade[m.codigo];
+              return (
+                <li key={m.codigo}><a href={linkPapa("modalidades", m.slug)}>
+                  <Icon name={m.icone} size={20} /><b>{m.rotulo}</b><small>{s?.treinos ? resumoDaModalidade(m.codigo, s) : "Nada nesta semana"}</small>
+                </a></li>
+              );
+            })}
+          </ul>
+        )}
         <div className={styles.duas}>
-          <Secao titulo="Km por semana">
+          <Secao titulo="Km de corrida por semana">
             {p.treinos.length || p.sessoes.length ? <Semanas semanas={p.semanas} /> : <p className={styles.vazioLinha}>O gráfico começa no primeiro treino.</p>}
           </Secao>
           <Secao titulo="Medalhas" acao={<a className={styles.verTudo} href={linkPapa("conquistas")}>Ver todas</a>}>

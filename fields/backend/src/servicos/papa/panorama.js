@@ -5,13 +5,13 @@ import { recusa, sucesso } from "../../lib/erros.js";
 import { avaliarConquistas } from "../../papa/conquistas.js";
 import { ehCorrida } from "../../papa/dominio.js";
 import {
-  META_SEMANAL_PADRAO, diasSeguidos, recordes, resumoDaSemana, segundaDe, semanasAte, sequenciaDeSemanas, sessoesComStatus, totais,
+  META_SEMANAL_PADRAO, diasSeguidos, evolucaoDeCargas, quadroDeEstacoes, recordes, resumoDaSemana, segundaDe, semanasAte, sequenciaDeSemanas, sessoesComStatus, totais, totaisPorModalidade, volumeDe,
 } from "../../papa/metricas.js";
 
 const SEMANAS_NO_GRAFICO = 12;
 
 const COLUNAS_TREINO = `t.id, t.data, t.hora, t.tipo, t.distancia_m, t.duracao_s, t.fc_media, t.elevacao_m, t.esforco, t.sensacao,
-  t.observacao, t.tenis_id, t.sessao_id, t.fora_do_plano, t.origem, t.criado_em`;
+  t.observacao, t.atividade, t.exercicios, t.estacoes, t.tenis_id, t.sessao_id, t.fora_do_plano, t.origem, t.criado_em`;
 
 /**
  * As linhas do corredor. Do plano arquivado só valem as sessões de antes do arquivamento: o que ele
@@ -44,7 +44,8 @@ function comKm(tenis, treinos) {
 }
 
 export async function lerPanorama(db, corredor, hoje) {
-  const { treinos, sessoes: cruas, plano, tenis, dores, ganhas } = await ler(db, corredor.id);
+  const { treinos: crus, sessoes: cruas, plano, tenis, dores, ganhas } = await ler(db, corredor.id);
+  const treinos = crus.map((t) => ({ ...t, volume_kg: volumeDe(t) }));
   const meta = corredor.perfil?.meta_treinos_semana ?? META_SEMANAL_PADRAO;
   const sessoes = sessoesComStatus(cruas, treinos, hoje);
   const semanas = semanasAte(hoje, { treinos, sessoes, meta });
@@ -56,6 +57,9 @@ export async function lerPanorama(db, corredor, hoje) {
     semana: resumoDaSemana(segundaDe(hoje), { treinos, sessoes, meta }),
     semanas: semanas.slice(-SEMANAS_NO_GRAFICO),
     recordes: recordes(treinos),
+    modalidades: totaisPorModalidade(treinos),
+    exercicios: evolucaoDeCargas(treinos),
+    estacoes: quadroDeEstacoes(treinos),
     conquistas: avaliarConquistas(dados).map((c) => ({ ...c, conquistada_em: datas.get(c.codigo) ?? null })),
     tenis: comKm(tenis, treinos),
   };

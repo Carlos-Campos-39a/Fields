@@ -5,16 +5,17 @@ import { Formulario } from "../pat/Formulario.jsx";
 import { Button, EmptyState, Icon, IconButton } from "../ui/index.js";
 import { ColarPlano } from "./ColarPlano.jsx";
 import { FormTreino } from "./FormTreino.jsx";
-import { STATUS, TIPO, TIPOS, alvo, comKm, dataLonga, detalhe, diaMes, diaSemana, mudancas, ritmoDoTreino, segundaDe, sessaoParaForm, somarDias } from "./formato.js";
+import { STATUS, TIPO, TIPOS, alvo, comKm, dataLonga, detalhe, diaMes, diaSemana, medidasDoTreino, modalidadeDe, mudancas, nomeDoTreino, ritmoDoTreino, segundaDe, semMetros, sessaoParaForm, somarDias } from "./formato.js";
 import styles from "./Papa.module.css";
 
 const CAMPOS = [
   { nome: "data", rotulo: "Dia", tipo: "data", obrigatorio: true },
   { nome: "tipo", rotulo: "Tipo", tipo: "escolha", obrigatorio: true, opcoes: TIPOS },
-  { nome: "distancia_km", rotulo: "Distância (km)", tipo: "numero" },
+  { nome: "distancia_km", rotulo: "Distância (km)", tipo: "numero", se: (v) => !["NATACAO", "FORCA"].includes(v.tipo) },
+  { nome: "distancia_metros", rotulo: "Distância (m)", tipo: "numero", se: (v) => v.tipo === "NATACAO" },
   { nome: "duracao", rotulo: "Tempo", ajuda: "40:00 ou 1:30:00" },
-  { nome: "ritmo", rotulo: "Ritmo alvo por km", ajuda: "5:30" },
-  { nome: "descricao", rotulo: "O treino", tipo: "area", largo: true, ajuda: "Séries, pausas, zonas." },
+  { nome: "ritmo", rotulo: "Ritmo alvo", ajuda: "5:30 por km; na natação, 1:50 por 100 m", se: (v) => v.tipo === "NATACAO" || modalidadeDe(v) === "CORRIDA" },
+  { nome: "descricao", rotulo: "O treino", tipo: "area", largo: true, ajuda: "Séries, exercícios, pausas, zonas." },
 ];
 const DIAS = [0, 1, 2, 3, 4, 5, 6];
 
@@ -41,7 +42,7 @@ export function Plano({ p, id, recarregar }) {
       <div className={styles.cabeca}>
         <div>
           <h1>{p.plano?.nome ?? "Plano de treino"}</h1>
-          <p>{[p.plano?.objetivo, p.plano?.prova_data && `Prova em ${dataLonga(p.plano.prova_data)}`].filter(Boolean).join(" · ") || "O plano é seu ou do seu treinador. O Papa-léguas guarda e compara com o que você correu."}</p>
+          <p>{[p.plano?.objetivo, p.plano?.prova_data && `Prova em ${dataLonga(p.plano.prova_data)}`].filter(Boolean).join(" · ") || "O plano é seu ou do seu treinador. O Papa-léguas guarda e compara com o que você treinou."}</p>
         </div>
         <div className={styles.acoes}>
           <Button icon={<Icon name="plus" />} onClick={() => setForm({ sessao: { data: p.hoje, tipo: "LEVE" } })}>Sessão</Button>
@@ -64,7 +65,7 @@ export function Plano({ p, id, recarregar }) {
       {form?.sessao && (
         <Formulario titulo={form.sessao.id ? "Editar sessão" : "Nova sessão"} campos={CAMPOS} inicial={sessaoParaForm(form.sessao)} aoFechar={fechar}
           aoSalvar={async (v) => {
-            const m = form.sessao.id ? mudancas(sessaoParaForm(form.sessao), v) : v;
+            const m = form.sessao.id ? mudancas(semMetros(sessaoParaForm(form.sessao)), semMetros(v)) : semMetros(v);
             if (!form.sessao.id) await api.papa.criar(id, "sessoes", m);
             else if (Object.keys(m).length) await api.papa.editar(id, "sessoes", form.sessao.id, m);
             fechar();
@@ -78,20 +79,20 @@ export function Plano({ p, id, recarregar }) {
 /** "8 km, 5:46/km"; "Parcial: 4 km"; e o dia, quando o treino não foi no dia da sessão. */
 function feito(s) {
   if (!s.treino) return "";
-  const { distancia_m: d, data } = s.treino;
-  const medida = [d && comKm(d), ritmoDoTreino(s.treino), data !== s.data && `na ${diaSemana(data)}`.replace("na sáb", "no sáb").replace("na dom", "no dom")].filter(Boolean).join(", ");
+  const { data } = s.treino;
+  const medida = [medidasDoTreino(s.treino)[0], ritmoDoTreino(s.treino), data !== s.data && `na ${diaSemana(data)}`.replace("na sáb", "no sáb").replace("na dom", "no dom")].filter(Boolean).join(", ");
   return s.status === "PARCIAL" && medida ? `Parcial: ${medida}` : medida;
 }
 
 function Semana({ inicio, p, atual, aoAbrir, aoExcluir, aoFazer }) {
   const fim = somarDias(inicio, 6);
   const dela = p.sessoes.filter((s) => s.data >= inicio && s.data <= fim);
-  const previsto = dela.reduce((s, x) => s + (x.tipo === "FORCA" ? 0 : x.distancia_m ?? 0), 0);
+  const previsto = dela.reduce((s, x) => s + (modalidadeDe(x) === "CORRIDA" ? x.distancia_m ?? 0 : 0), 0);
   const feitas = dela.filter((s) => s.treino).length;
   return (
     <section className={`${styles.semana} ${atual ? styles.semanaAtual : ""}`}>
       <h2>{diaMes(inicio)} a {diaMes(fim)}{atual && <em>esta semana</em>}
-        <span>{[previsto > 0 && comKm(previsto), dela.length ? (inicio <= p.hoje ? `${feitas} de ${dela.length} feitas` : `${dela.length} ${dela.length === 1 ? "sessão" : "sessões"}`) : "sem sessões"].filter(Boolean).join(" · ")}</span></h2>
+        <span>{[previsto > 0 && `${comKm(previsto)}${dela.every((s) => modalidadeDe(s) === "CORRIDA") ? "" : " de corrida"}`, dela.length ? (inicio <= p.hoje ? `${feitas} de ${dela.length} feitas` : `${dela.length} ${dela.length === 1 ? "sessão" : "sessões"}`) : "sem sessões"].filter(Boolean).join(" · ")}</span></h2>
       <ol>
         {DIAS.map((n) => {
           const dia = somarDias(inicio, n);
@@ -113,7 +114,7 @@ function Semana({ inicio, p, atual, aoAbrir, aoExcluir, aoFazer }) {
                   </footer>
                 </article>
               ))}
-              {soltos.map((t) => <p key={t.id} className={styles.solto}><b>{TIPO[t.tipo]}</b> {t.distancia_m ? comKm(t.distancia_m) : ""}<small>fora do plano</small></p>)}
+              {soltos.map((t) => <p key={t.id} className={styles.solto}><b>{nomeDoTreino(t)}</b> {medidasDoTreino(t)[0]}<small>fora do plano</small></p>)}
             </li>
           );
         })}
