@@ -164,6 +164,8 @@ const ENVELOPE = z.object({
     type: z.string().trim().min(1).max(32),
     text: textoOpcional,
     caption: textoOpcional,
+    media_url: textoOpcional,
+    media_mime: textoOpcional,
     created_at: textoOpcional,
     // Ajuste ao contrato (plano §0): a Les Chats transcreve ANTES do POST.
     transcription: transcricao,
@@ -181,11 +183,19 @@ const MENSAGEM_DO_HISTORICO = z.object({
   external_id: z.string().trim().min(1).max(512).nullable().optional().catch(null),
   text: textoOpcional,
   caption: textoOpcional,
+  media_url: textoOpcional,
+  media_mime: textoOpcional,
   transcription: transcricao,
   created_at: textoOpcional,
 });
 
 const textoOuNulo = (v) => (typeof v === "string" && v.trim() ? v.trim() : null);
+
+/** {midia: {url, mime}}, só quando a Les Chats guardou o arquivo (sem storage, `media_url` é nulo). */
+const midiaDe = (m) => {
+  const url = textoOuNulo(m.media_url);
+  return url ? { midia: { url, mime: textoOuNulo(m.media_mime) } } : {};
+};
 
 /**
  * As mensagens do cliente no FIM do `history` — depois da última que não é dele (a resposta do bot,
@@ -213,6 +223,7 @@ function rajadaDoHistorico(history, eventId) {
       legenda: textoOuNulo(m.caption),
       transcricao: textoOuNulo(m.transcription?.text),
       criadoEm: m.created_at ?? null,
+      ...midiaDe(m),
     }));
 }
 
@@ -221,7 +232,7 @@ function rajadaDoHistorico(history, eventId) {
  * `campos` são só os NOMES dos campos que falharam (vão ao log; os valores, não).
  *
  * envelope = {eventId, attempt, botId, channelId, conversationId, waId, nome, janelaAberta, tipo, texto,
- *             legenda, transcricao, transcricaoFalhou, criadoEm, enviadoEm, anteriores}
+ *             legenda, transcricao, transcricaoFalhou, criadoEm, enviadoEm, anteriores, midia?}
  *
  * A janela: fechada quando `open` é false OU `requires_template` é true — nos dois casos um texto
  * livre nasceria DRAFT e não seria entregue (§5.1). Sem o objeto `window`, aberta: o evento é causado
@@ -256,6 +267,7 @@ export function normalizarEnvelope(bruto) {
       criadoEm: m.created_at ?? null,
       enviadoEm: e.sent_at ?? null,
       anteriores: rajadaDoHistorico(e.history, e.event_id),
+      ...midiaDe(m),
     },
   };
 }

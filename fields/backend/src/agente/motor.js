@@ -162,7 +162,8 @@ const ROTULO_DO_TIPO = Object.freeze({
 });
 
 /** O marcador de uma mensagem sem nada legível — fixo, nosso: não há texto do Carlos nele. */
-function semConteudo(tipo) {
+function semConteudo(tipo, arquivo = null) {
+  if (arquivo) return `[${ROTULO_DO_TIPO[tipo]} sem legenda]`;
   if (tipo === "audio") return "[áudio que não foi transcrito]";
   if (TIPOS_DE_ANEXO.includes(tipo)) return `[${ROTULO_DO_TIPO[tipo]} sem legenda — você não vê o arquivo]`;
   return `[${ROTULO_DO_TIPO[tipo]} sem texto]`;
@@ -172,13 +173,40 @@ function semConteudo(tipo) {
  * Um item {tipo, texto} como bloco marcado. O tipo "texto" só passa por aqui dentro da rajada — e
  * escapado, porque ali ele está dentro de um bloco; a mensagem digitada da vez vai crua, como sempre.
  */
-function blocoDoItem({ tipo, texto }) {
+function blocoDoItem({ tipo, texto, arquivo }) {
+  if (arquivo) return [marcaDoArquivo(arquivo, tipo), texto ? blocoDoItem({ tipo, texto }) : null].filter(Boolean).join("\n");
   if (!texto) return semConteudo(tipo);
   const t = escaparXml(texto);
   if (tipo === "texto") return t;
   if (tipo === "audio") return `<transcricao_audio>\n${t}\n</transcricao_audio>`;
   if (TIPOS_DE_ANEXO.includes(tipo)) return `<legenda_anexo tipo="${tipo}">\n${t}\n</legenda_anexo>`;
   return `<conteudo_compartilhado tipo="${tipo}">\n${t}\n</conteudo_compartilhado>`;
+}
+
+// O arquivo em si vai num bloco próprio, antes do texto, com a mesma marca: é por ela que o modelo liga
+// cada legenda à sua foto quando chegam várias.
+const marcaDoArquivo = (arquivo, tipo) => `[arquivo ${arquivo.n}: ${ROTULO_DO_TIPO[tipo]}]`;
+const blocosDoArquivo = ({ tipo, arquivo }) => [
+  { type: "text", text: marcaDoArquivo(arquivo, tipo) },
+  { type: arquivo.bloco, source: { type: "file", file_id: arquivo.id } },
+];
+
+const BLOCOS_DE_ARQUIVO = Object.freeze(["image", "document"]);
+
+/** O arquivo já enviado ao modelo ({id, bloco}), ou null. */
+function arquivoDoItem(valor, nome) {
+  if (valor === undefined || valor === null) return null;
+  if (!BLOCOS_DE_ARQUIVO.includes(valor.bloco) || typeof valor.id !== "string" || !valor.id) {
+    throw new TypeError(`motor: ${nome}.arquivo inválido`);
+  }
+  return { id: valor.id, bloco: valor.bloco };
+}
+
+/** Numera os arquivos do turno, na ordem em que ele os mandou, e devolve os itens que têm um. */
+function numerarArquivos(itens) {
+  const com = itens.filter((i) => i?.arquivo);
+  com.forEach((i, k) => { i.arquivo.n = k + 1; });
+  return com;
 }
 
 /** A rajada (contrato da Les Chats §6.2): as mensagens que ficaram sem resposta, em ordem. */
@@ -192,8 +220,9 @@ function itemDaEntrada(valor, tipos, nome, { exigeTexto }) {
   if (valor === undefined || valor === null) return null;
   if (!tipos.includes(valor?.tipo)) throw new TypeError(`motor: ${nome}.tipo fora da lista (${String(valor?.tipo)})`);
   const texto = typeof valor.texto === "string" ? valor.texto.trim() : "";
-  if (!texto && exigeTexto) return null;
-  return { tipo: valor.tipo, texto: texto || null };
+  const arquivo = TIPOS_DE_ANEXO.includes(valor.tipo) ? arquivoDoItem(valor.arquivo, nome) : null;
+  if (!texto && !arquivo && exigeTexto) return null;
+  return { tipo: valor.tipo, texto: texto || null, ...(arquivo && { arquivo }) };
 }
 
 const origemDoCanal = (canal) => (canal === "web" ? "agente" : "whatsapp");
@@ -268,6 +297,7 @@ async function mensagemDoUsuario(d, t, sessao) {
     type: "text",
     text: contextoDoTurno({ agora: t.chegada, canal: t.canal, memorias: memoriasAtivas, recap, tarefaAberta: t.tarefaId, avisos }),
   }];
+  for (const item of t.arquivos) conteudo.push(...blocosDoArquivo(item));
   if (t.anteriores.length) conteudo.push({ type: "text", text: blocoDaRajada(t.anteriores) });
   if (t.transcricao) conteudo.push({ type: "text", text: blocoDoItem({ tipo: "audio", texto: t.transcricao }) });
   if (t.legenda) conteudo.push({ type: "text", text: blocoDoItem(t.legenda) });
@@ -409,6 +439,15 @@ async function laco(d, t, est) {
         ...erro, erro: err?.name ?? typeof err, historico: historico.length, duration_ms: ms,
       });
       if (erro.tipo === "PRAZO") return esgotar("PRAZO");
+      if (erro.tipo === "REQUISICAO_400" && t.arquivos.length > 0 && est.persistidas === 0) {
+        // Com arquivo novo na requisição, ele é o primeiro suspeito (PDF com senha, imagem corrompida)
+        // e nada dele foi gravado: refaz sem ele, na mesma sessão. O marcador diz que não foi visto.
+        log.warn("MIDIA_RECUSADA", { turno_id: t.turnoId, arquivos: t.arquivos.length });
+        for (const item of t.arquivos) delete item.arquivo;
+        t.arquivos = [];
+        pendentes = [await mensagemDoUsuario(d, t, s)];
+        continue;
+      }
       if (erro.tipo === "REQUISICAO_400" && historico.length > 0) {
         // O histórico da sessão é o suspeito: a sessão acaba, e o próximo turno começa outra. Uma
         // retentativa NESTE turno só quando nada dele aconteceu ainda — com ferramenta já rodada,
@@ -610,7 +649,8 @@ async function executarTurno(d, t) {
  * entrada = {texto?, transcricao?, legenda?, compartilhado?, anteriores?} — ao menos um:
  *   texto          o que o Carlos digitou (vai cru);
  *   transcricao    o áudio, transcrito pela Les Chats → <transcricao_audio>;
- *   legenda        {tipo: TIPOS_DE_ANEXO, texto} — a legenda de um anexo → <legenda_anexo>;
+ *   legenda        {tipo: TIPOS_DE_ANEXO, texto?, arquivo?} — um anexo: a legenda → <legenda_anexo>, e o
+ *                  arquivo {id, bloco} (integracoes/midia.js), que o modelo vê; ao menos um dos dois;
  *   compartilhado  {tipo: TIPOS_COMPARTILHADOS, texto} → <conteudo_compartilhado>;
  *   anteriores     [{tipo: TIPOS_DE_MENSAGEM, texto|null}] — a rajada, em ordem → <mensagens_anteriores_sem_resposta>.
  * contexto = {tarefaId?}; prazoMs, se omitido, é o orçamento do canal na config, contado a partir de
@@ -632,11 +672,13 @@ export async function iniciarTurno(deps, { canal, entrada, contexto = null, praz
   if (!texto && !transcricao && !legenda && !compartilhado && anteriores.length === 0) {
     throw new TypeError("motor: a entrada precisa de texto, transcrição, legenda, conteúdo compartilhado ou mensagens anteriores");
   }
-  const daVez = texto || transcricao || legenda?.texto || compartilhado?.texto || "";
-  const registro = [...anteriores.map((a) => a.texto ?? semConteudo(a.tipo)), daVez].filter(Boolean).join("\n");
+  const daVez = texto || transcricao || (legenda && (legenda.texto ?? semConteudo(legenda.tipo, legenda.arquivo))) ||
+    compartilhado?.texto || "";
+  const registro = [...anteriores.map((a) => a.texto ?? semConteudo(a.tipo, a.arquivo)), daVez].filter(Boolean).join("\n");
   const chegada = d.relogio();
   const t = {
     turnoId: uuidv4(), canal, texto: texto || null, transcricao: transcricao || null, legenda, compartilhado, anteriores,
+    arquivos: numerarArquivos([...anteriores, legenda]),
     registro, tarefaId: contexto?.tarefaId ?? null, chegada,
     prazoFinal: chegada.getTime() + (prazoMs ?? d.agente.orcamentoMs[canal]),
   };

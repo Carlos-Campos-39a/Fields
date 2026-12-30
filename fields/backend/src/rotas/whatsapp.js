@@ -9,6 +9,7 @@ import {
   EVENTO_MENSAGEM, difereSoNoNonoDigito, formaDe, mesmoWaId, montarResposta, normalizarEnvelope, respostaHandoff,
   verificarAssinatura, verificarCabecalhos,
 } from "../integracoes/leschats.js";
+import { ARQUIVOS_MAX, legivel, prepararArquivo } from "../integracoes/midia.js";
 import { TEXTO_CHAT_MAX, criarDepsDoMotor } from "./agente.js";
 
 // A3 · o webhook do WhatsApp — Fase 1 do contrato da Les Chats (síncrona: a resposta é o corpo do
@@ -39,8 +40,9 @@ import { TEXTO_CHAT_MAX, criarDepsDoMotor } from "./agente.js";
 //   7. a rajada (§6.2): as mensagens do `history` que ficaram sem resposta e não tiveram POST
 //      próprio entram no turno, antes da mensagem da vez (rajadaParaOTurno);
 //   8. a mensagem da vez (entradaDoEnvelope): texto → cru; áudio → a transcrição que a Les Chats fez
-//      antes do POST ("desfazer" falado vale como escrito), sem ela texto fixo; imagem/documento/vídeo
-//      → a legenda, num bloco marcado, sem ela texto fixo; contato/localização/botão → conteúdo
+//      antes do POST ("desfazer" falado vale como escrito), sem ela texto fixo; foto e PDF → o próprio
+//      arquivo, que o modelo vê (integracoes/midia.js), com a legenda; vídeo e o resto → só a legenda,
+//      num bloco marcado, sem ela texto fixo; contato/localização/botão → conteúdo
 //      compartilhado, marcado; reação, sistema e template → silêncio; tipo desconhecido → texto fixo;
 //   9. o turno do motor, canal "whatsapp" — o "desfazer" é interceptado lá, sem modelo.
 //
@@ -76,7 +78,7 @@ export const JANELA_DA_RAJADA_MS = 10 * 60_000;
 // ── Os textos fixos (o que o Carlos lê quando o turno não roda) ─────────────────
 export const TEXTO_AUDIO_SEM_TRANSCRICAO = "Não consegui entender esse áudio. Pode mandar por escrito?";
 export const TEXTO_ANEXO_SEM_LEGENDA =
-  "Recebi o anexo, mas ainda não consigo abrir imagem, vídeo nem documento. Me diga por escrito o que fazer com ele.";
+  "Recebi o anexo, mas não consegui abrir. Eu leio foto, PDF e texto simples; se for outra coisa, me diga por escrito o que fazer com ele.";
 export const TEXTO_SEM_TEXTO = "Não consegui ler essa mensagem. Pode mandar por escrito?";
 export const TEXTO_AGENTE_DESLIGADO = "O assistente do Fields está desligado agora; esta mensagem não foi processada.";
 
@@ -132,8 +134,12 @@ function itemDaMensagem(m, { rajada = false } = {}) {
   const anexo = TIPOS_DE_ANEXO.includes(tipo);
   const bruto = tipo === "audio" ? m.transcricao : anexo ? m.legenda : (m.texto ?? m.legenda);
   const campo = rajada ? "anterior" : tipo === "audio" ? "transcricao" : anexo ? "legenda" : "texto";
-  return { tipo, texto: bruto ? cortarEntrada(campo, bruto) : null };
+  return { tipo, texto: bruto ? cortarEntrada(campo, bruto) : null, ...(m.arquivo && { arquivo: m.arquivo }) };
 }
+
+/** As mensagens deste turno cujo arquivo o modelo consegue ler; as mais novas primeiro, até o teto. */
+const comArquivoLegivel = (mensagens) => mensagens
+  .filter((m) => TIPOS_DE_ANEXO.includes(TIPO_DO_MOTOR[m.tipo] ?? m.tipo) && legivel(m.midia)).slice(-ARQUIVOS_MAX);
 
 /** O item com texto como a entrada do motor. Fora da rajada, "desfazer" falado vira o comando escrito. */
 function entradaDoItem(item, { rajada }) {
@@ -154,12 +160,12 @@ function entradaDoItem(item, { rajada }) {
 function entradaDoEnvelope(e, anteriores = []) {
   const item = itemDaMensagem(e);
   if (anteriores.length) {
-    if (item?.texto) return { entrada: { ...entradaDoItem(item, { rajada: true }), anteriores } };
+    if (item?.texto || item?.arquivo) return { entrada: { ...entradaDoItem(item, { rajada: true }), anteriores } };
     return { entrada: { anteriores: item ? [...anteriores, item] : anteriores } };
   }
   if (SILENCIOSOS[e.tipo]) return { silencio: SILENCIOSOS[e.tipo] };
   if (!item) return { fixo: TEXTO_SEM_TEXTO, motivo: "TIPO_NAO_SUPORTADO" };
-  if (item.texto) return { entrada: entradaDoItem(item, { rajada: false }) };
+  if (item.texto || item.arquivo) return { entrada: entradaDoItem(item, { rajada: false }) };
   if (item.tipo === "audio") return { fixo: TEXTO_AUDIO_SEM_TRANSCRICAO, motivo: e.transcricaoFalhou ? "TRANSCRICAO_FALHOU" : "SEM_TRANSCRICAO" };
   if (TIPOS_DE_ANEXO.includes(item.tipo)) return { fixo: TEXTO_ANEXO_SEM_LEGENDA, motivo: "ANEXO_SEM_LEGENDA" };
   return { fixo: TEXTO_SEM_TEXTO, motivo: "SEM_TEXTO" };
@@ -265,7 +271,7 @@ export function rotasWhatsapp({ db, estado, config, motor = {}, depsMotor = cria
       if (referencia - Date.parse(m.criadoEm ?? "") > JANELA_DA_RAJADA_MS) { conta.velhas++; continue; }
       const item = itemDaMensagem(m, { rajada: true });
       if (!item) { conta.sem_conteudo++; continue; }
-      candidatas.push({ id: m.externalId, item });
+      candidatas.push({ id: m.externalId, item: m.midia ? { ...item, midia: m.midia } : item });
     }
     let novas = new Set();
     if (candidatas.length) {
@@ -290,6 +296,18 @@ export function rotasWhatsapp({ db, estado, config, motor = {}, depsMotor = cria
       ...conta, conversation_id: e.conversationId ?? undefined,
     });
     return anteriores;
+  }
+
+  /** Põe `arquivo` ({id, bloco}) em cada mensagem cujo anexo o modelo vai ver. Falha = sem arquivo, só a legenda. */
+  async function anexarArquivos(mensagens) {
+    const alvos = comArquivoLegivel(mensagens);
+    if (alvos.length === 0) return;
+    const { cliente } = deps();
+    const enviar = cliente.enviarArquivo?.bind(cliente);
+    await Promise.all(alvos.map(async (m) => {
+      const arquivo = await prepararArquivo(m.midia, { enviar, fetch: whatsapp.fetch });
+      if (arquivo) m.arquivo = arquivo;
+    }));
   }
 
   /** Os passos 6–9 para a 1ª entrega. Nunca lança: o pior caso é o texto de falha. */
@@ -321,6 +339,8 @@ export function rotasWhatsapp({ db, estado, config, motor = {}, depsMotor = cria
     // Com o agente desligado não há turno, e a rajada não é absorvida: o texto fixo que sai agora diz
     // ao Carlos que nada foi processado (e, como resposta do bot no `history`, fecha a rajada).
     const anteriores = agente.habilitado ? await rajadaParaOTurno(e) : [];
+    const inicio = Date.now();
+    if (agente.habilitado) await anexarArquivos([...anteriores, e]);
     const plano = entradaDoEnvelope(e, anteriores);
     if (plano.silencio) return { corpo: {}, forma: "VAZIO", motivo: plano.silencio };
     if (plano.fixo) return { ...textoFixo(plano.fixo), motivo: plano.motivo };
@@ -330,7 +350,11 @@ export function rotasWhatsapp({ db, estado, config, motor = {}, depsMotor = cria
     // que acontece antes do laço (abrir o turno no banco, montar o cliente).
     let turno;
     try {
-      turno = await rodarTurno(deps(), { canal: "whatsapp", entrada: plano.entrada });
+      turno = await rodarTurno(deps(), {
+        canal: "whatsapp", entrada: plano.entrada,
+        // O tempo dos arquivos sai do orçamento do turno: o POST da Les Chats corta em 120 s.
+        prazoMs: agente.orcamentoMs.whatsapp - (Date.now() - inicio),
+      });
     } catch (err) {
       log.erro("LESCHATS_TURNO_FALHOU", {
         ...erroDe(err),
