@@ -1,0 +1,20 @@
+.medalha { display: flex; gap: var(--sp-4); align-items: center; padding: 0 var(--sp-4) var(--sp-3) var(--sp-3); border: 1px solid var(--border); border-radius: var(--radius-lg); background: var(--surface); }
+.medalha svg { flex: none; width: 76px; }
+.medalha > div { flex: 1; min-width: 0; padding-top: var(--sp-3); }
+.medalha h3 { font: 700 var(--fs-lg) / 1.1 var(--font-serif); }
+.medalha p { margin-top: 2px; color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-base); }
+.medalha small { display: block; margin-top: 4px; color: var(--text-3); font-size: var(--fs-xs); font-variant-numeric: tabular-nums; }
+.medalha i { display: block; height: 6px; margin-top: 8px; border-radius: 3px; background: var(--surface-2); }
+.medalha i::before { content: ""; display: block; width: var(--parte); height: 100%; border-radius: inherit; background: var(--papa-barra); }
+.fitaA, .fitaB { fill: var(--surface-2); }
+.fitaB { fill: var(--border); }
+.aro { fill: var(--surface-2); }
+.disco { fill: var(--surface); stroke: var(--border-strong); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.medalha text { fill: var(--text-3); font-family: var(--font-serif); font-weight: 700; }
+.ganha .fitaA { fill: var(--papa-pista); }
+.ganha .fitaB { fill: var(--papa-pista-funda); }
+.ganha .aro { fill: #d9860a; }
+.ganha .disco { fill: #ffc53d; stroke: #fff0c2; stroke-dasharray: none; }
+.ganha text { fill: #5a3300; }
+.compacta { padding: 0; border: 0; background: none; }
+.compacta svg { width: 56px; }

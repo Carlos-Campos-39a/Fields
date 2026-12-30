@@ -10,16 +10,20 @@ import { avisar } from "./log.js";
 //   #/cards         as entradas em cartões
 //   #/projetos      #/kanban      #/agenda
 //   #/pat/<seção>/<id>   a Pat (pat/PatShell.jsx): o id da rota é "seção" ou "seção/id"
+//   #/papa/<seção>/<id>  o Papa-léguas (papa/PapaShell.jsx), igual
 //
 // No monólito a "rota" eram quatro booleanos (showHome, activeView, showCards, activeEntry) que
 // se contradiziam: abrir uma nota com Projetos ativo não mostrava a nota (openEntry não mexia na
 // view), e o F5 sempre voltava à home. Aqui a rota é a única verdade, e o voltar do navegador anda.
 
-export const VIEWS = Object.freeze(["home", "notas", "cards", "projetos", "kanban", "agenda", "pat"]);
+export const VIEWS = Object.freeze(["home", "notas", "cards", "projetos", "kanban", "agenda", "pat", "papa"]);
 
-// view → segmento da URL. Só "notas" e "pat" aceitam id.
+/** As vistas com casca própria: outra marca, sem o trilho nem os atalhos do Fields', e id com seção. */
+export const COM_CASCA = Object.freeze(["pat", "papa"]);
+
+// view → segmento da URL. Só "notas" e as de casca própria aceitam id.
 const SEGMENTO = Object.freeze({
-  home: "", notas: "notas", cards: "cards", projetos: "projetos", kanban: "kanban", agenda: "agenda", pat: "pat",
+  home: "", notas: "notas", cards: "cards", projetos: "projetos", kanban: "kanban", agenda: "agenda", pat: "pat", papa: "papa",
 });
 const VIEW_DO_SEGMENTO = Object.freeze(
   Object.fromEntries(Object.entries(SEGMENTO).filter(([, s]) => s).map(([v, s]) => [s, v])),
@@ -54,7 +58,7 @@ export function parseHash(hash) {
     const decodificado = decodificar(id);
     if (decodificado) return { view, id: decodificado };
   }
-  if (view === "pat" && resto.length <= 1) {
+  if (COM_CASCA.includes(view) && resto.length <= 1) {
     const partes = [id, ...resto].map(decodificar);
     if (partes.every(Boolean)) return { view, id: partes.join("/") };
   }
@@ -67,7 +71,7 @@ export function formatHash({ view, id = null } = {}) {
   const segmento = SEGMENTO[view];
   if (segmento === undefined || segmento === "") return "#/";
   if (view === "notas" && id) return `#/notas/${encodeURIComponent(id)}`;
-  if (view === "pat" && id) return `#/pat/${String(id).split("/").map(encodeURIComponent).join("/")}`;
+  if (COM_CASCA.includes(view) && id) return `#/${segmento}/${String(id).split("/").map(encodeURIComponent).join("/")}`;
   return `#/${segmento}`;
 }
 

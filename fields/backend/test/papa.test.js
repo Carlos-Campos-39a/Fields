@@ -116,7 +116,7 @@ Obs: beber água`, "2027-01-13");
     ["2027-01-12", "LEVE", 6, null, "6:10"], ["2027-01-14", "INTERVALADO", null, null, null], ["2027-01-17", "LONGO", 14.5, null, null],
     ["2027-01-19", "REGENERATIVO", null, "0:40:00", null], ["2027-01-23", "FORCA", null, null, null],
   ]);
-  assert.equal(sessoes[1].descricao, "Quinta-feira - 2 km + 8x400m com 1 min de descanso + 2 km");
+  assert.equal(sessoes[1].descricao, "2 km + 8x400m com 1 min de descanso + 2 km");
   assert.deepEqual(ignoradas, ["Obs: beber água"]);
   const datas = lerPlano("28/12 5km\n02/01 10 km\n2027-02-01\tLongo\t18 km\n15/03/27 prova 21 km\n10/01 dentista\n31/02 5 km", "2026-12-28");
   assert.deepEqual(datas.sessoes.map((s) => [s.data, s.tipo]), [["2026-12-28", "LEVE"], ["2027-01-02", "LEVE"], ["2027-02-01", "LONGO"], ["2027-03-15", "PROVA"]]);

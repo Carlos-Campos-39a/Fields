@@ -18,6 +18,7 @@ describe("parseHash", () => {
     ["#/pat", { view: "pat", id: null }],
     ["#/pat/catalogo", { view: "pat", id: "catalogo" }],
     ["#/pat/catalogo/abc-1", { view: "pat", id: "catalogo/abc-1" }],
+    ["#/papa/plano", { view: "papa", id: "plano" }],
     ["#/AGENDA", { view: "agenda", id: null }],
     ["#/agenda?semana=2026-10-05", { view: "agenda", id: null }],
     ["#notas", { view: "notas", id: null }],
@@ -53,7 +54,8 @@ describe("formatHash", () => {
     expect(parseHash(hash)).toEqual({ view: "notas", id: "a/b c" });
   });
 
-  it("a Pat leva seção e id", () => {
+  it("a Pat e o Papa-léguas levam seção e id", () => {
+    expect(formatHash({ view: "papa", id: "treinos/a b" })).toBe("#/papa/treinos/a%20b");
     expect(formatHash({ view: "pat", id: "pessoas/a b" })).toBe("#/pat/pessoas/a%20b");
     expect(parseHash("#/pat/pessoas/a%20b")).toEqual({ view: "pat", id: "pessoas/a b" });
   });

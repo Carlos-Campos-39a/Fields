@@ -201,4 +201,16 @@ export const api = {
     renovarLink:       (id)        => req("POST", `/pat/contatos/${seg(id)}/renovar-link`),
     excluirContato:    (id)        => req("DELETE", `/pat/contatos/${seg(id)}`),
   },
+  // O Papa-léguas (backend: rotas/papa.js). `c` é o corredor; `tipo`, uma das coleções dele: treinos,
+  // sessoes, tenis ou dores.
+  papa: {
+    corredores:  ()               => req("GET", "/papa/corredores"),
+    corredor:    (c)              => req("GET", `/papa/corredores/${seg(c)}`),
+    salvarPerfil: (c, dados)      => req("PATCH", `/papa/corredores/${seg(c)}/perfil`, dados),
+    lerPlano:    (texto, inicio)  => req("POST", "/papa/ler-plano", { texto, inicio }),
+    salvarPlano: (c, dados)       => req("POST", `/papa/corredores/${seg(c)}/plano`, dados),
+    criar:       (c, tipo, dados) => req("POST", `/papa/corredores/${seg(c)}/${tipo}`, dados),
+    editar:      (c, tipo, id, dados) => req("PATCH", `/papa/corredores/${seg(c)}/${tipo}/${seg(id)}`, dados),
+    excluir:     (c, tipo, id)    => req("DELETE", `/papa/corredores/${seg(c)}/${tipo}/${seg(id)}`),
+  },
 };

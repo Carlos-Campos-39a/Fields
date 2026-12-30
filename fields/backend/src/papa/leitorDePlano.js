@@ -38,6 +38,10 @@ function dataDaLinha(t, segunda) {
   return dia ? [somarDias(segunda, DIAS.indexOf(dia[1])), dia[0]] : null;
 }
 
+// "Terça, 12/01: 6 km leve" → "6 km leve": o dia já está na data. Só sai do começo da linha.
+const DIA_NO_COMECO = /^[^\p{L}\p{N}]*(?:(?:seg|ter|qua|qui|sex|s[áa]b|dom)(?:unda|ça|ca|rta|nta|ta|ado|ingo)?(?:[- ]feira)?(?![\p{L}\p{N}])|\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)[\s,:;.)–—-]*/iu;
+const semODia = (linha) => linha.normalize("NFC").replace(/\s+/g, " ").replace(DIA_NO_COMECO, "").replace(DIA_NO_COMECO, "").trim();
+
 function sessaoDaLinha(linha, segunda) {
   const t = normalizarBusca(linha);
   const achada = dataDaLinha(t, segunda);
@@ -61,7 +65,7 @@ function sessaoDaLinha(linha, segunda) {
     distancia_km: km ? Number(km[1].replace(",", ".")) : null,
     duracao: total ? `${Math.floor(total / 60)}:${dois(total % 60)}:00` : null,
     ritmo: ritmo?.[1] ?? null,
-    descricao: linha.replace(/\s+/g, " ").trim().slice(0, 500),
+    descricao: semODia(linha).slice(0, 500) || null,
   });
   // Uma linha com data mas sem nada de treino ("12/01 dentista") não vira sessão calada.
   const temTreino = kms.length || total || series || TIPOS.some(([, re]) => re.test(resto)) || /\b(leve|rodagem|trote|corrida)\b/.test(resto);
