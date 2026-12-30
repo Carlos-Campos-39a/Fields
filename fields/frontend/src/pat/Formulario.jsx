@@ -5,13 +5,14 @@ import { useGuardaDeSaida } from "../lib/useHashRoute.js";
 import styles from "./Formulario.module.css";
 
 /**
- * O formulário da Pat, num <dialog>, descrito por uma lista de campos:
+ * O formulário da Pat e do Papa-léguas, num <dialog>, descrito por uma lista de campos:
  *   {nome, rotulo, tipo, opcoes?, ajuda?, largo?, se?(valores), obrigatorio?}
  * tipo: texto (padrão) | area | numero | data | hora | url | escolha | marcas (várias) | lista (vírgulas) | sim
  *
- * `aoSalvar(valores)` faz a chamada; o erro DADOS_INVALIDOS da API marca os campos que ela recusou.
+ * `aoSalvar(valores)` faz a chamada; os `campos` do erro da API ficam marcados. `aoRecusar(erro)` pode
+ * trocar a frase do rodapé.
  */
-export function Formulario({ titulo, campos, inicial, aoSalvar, aoFechar, rotuloSalvar = "Salvar", extra }) {
+export function Formulario({ titulo, campos, inicial, aoSalvar, aoFechar, rotuloSalvar = "Salvar", extra, aoRecusar }) {
   const dialogo = useRef(null);
   const base = useId();
   const [valores, setValores] = useState(() => Object.fromEntries(campos.map((c) => [c.nome, paraTela(c, inicial?.[c.nome])])));
@@ -44,10 +45,10 @@ export function Formulario({ titulo, campos, inicial, aoSalvar, aoFechar, rotulo
       // Campo que saiu de vista vai vazio: a data de uma festa não fica presa num restaurante.
       await aoSalvar(Object.fromEntries(campos.map((c) => [c.nome, visiveis.includes(c) ? paraApi(c, valores[c.nome]) : vazio(c)])));
     } catch (err) {
-      avisar("PAT_SALVAR_FALHOU", "a API não aceitou o formulário", camposDoErro(err));
+      avisar("FORM_SALVAR_FALHOU", "a API não aceitou o formulário", camposDoErro(err));
       const nomes = err?.corpo?.campos ?? [];
       setRecusados(nomes);
-      setErro(nomes.length ? "Confira os campos marcados." : "Não foi possível salvar. Tente de novo.");
+      setErro(aoRecusar?.(err) ?? (nomes.length ? "Confira os campos marcados." : "Não foi possível salvar. Tente de novo."));
       setSalvando(false);
     }
   }

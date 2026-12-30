@@ -20,7 +20,8 @@ describe("acaoDoTeclado", () => {
     [{ key: "1" }, "home"],
     [{ key: "5" }, "agenda"],
     [{ key: "6" }, "pat"],
-    [{ key: "7" }, null],
+    [{ key: "7" }, "papa"],
+    [{ key: "8" }, null],
     [{ key: "constructor" }, null],
     [{}, null],
     [null, null],
@@ -35,7 +36,7 @@ describe("acaoDoTeclado", () => {
   });
 
   it("os números levam a vistas que existem", () => {
-    for (const n of "12345") expect(VIEWS).toContain(acaoDoTeclado({ key: n }));
+    for (const n of "1234567") expect(VIEWS).toContain(acaoDoTeclado({ key: n }));
   });
 
   it("toda tecla da ajuda faz alguma coisa, sem repetir", () => {

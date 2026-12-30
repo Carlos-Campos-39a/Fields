@@ -17,7 +17,10 @@
 //   node --env-file=.env scripts/simular-leschats.mjs --pat --wa-id 5511999990001 --localizacao "-23.561,-46.691"
 //   node --env-file=.env scripts/simular-leschats.mjs --pat --wa-id 5511999990001 --texto "restaurante perto de mim?"
 //
-// Com --pat, o alvo é o webhook da Pat, e o segredo é o PAT_LESCHATS_SEGREDO.
+//   node --env-file=.env scripts/simular-leschats.mjs --papa --wa-id 5511999990001 --texto "corri 8 km em 44:00"
+//
+// Com --pat, o alvo é o webhook da Pat, e o segredo é o PAT_LESCHATS_SEGREDO. Com --papa, o do
+// Papa-léguas, com o PAPA_LESCHATS_SEGREDO.
 // O SEGREDO vem só de LESCHATS_SEGREDO no ambiente (o .env local) — nunca por argumento, que fica no
 // histórico do shell. Ele não é impresso. O wa_id padrão é FIELDS_DONO_WA_ID (o do Carlos).
 //
@@ -38,6 +41,7 @@ Uso: node --env-file=.env scripts/simular-leschats.mjs [opções]
   --audio-erro          áudio cuja transcrição falhou (message.transcription_error)
   --imagem [legenda]    imagem, com a legenda dada (sem legenda: --imagem "")
   --pat                 fala com a Pat (POST /api/pat/whatsapp, com PAT_LESCHATS_SEGREDO)
+  --papa                fala com o Papa-léguas (POST /api/papa/whatsapp, com PAPA_LESCHATS_SEGREDO)
   --localizacao <l,l>   localização compartilhada ("lat,lng"; com --texto, o texto vira o rótulo)
   --nome <nome>         o nome do contato
   --antes <msg>         uma mensagem ANTERIOR da rajada, só no history, sem POST próprio (repita,
@@ -61,6 +65,7 @@ try {
       "audio-erro": { type: "boolean" },
       imagem: { type: "string" },
       pat: { type: "boolean" },
+      papa: { type: "boolean" },
       localizacao: { type: "string" },
       nome: { type: "string" },
       antes: { type: "string", multiple: true },
@@ -82,7 +87,7 @@ try {
 }
 if (opcoes.ajuda) { console.log(AJUDA); process.exit(0); }
 
-const nomeDoSegredo = opcoes.pat ? "PAT_LESCHATS_SEGREDO" : "LESCHATS_SEGREDO";
+const nomeDoSegredo = opcoes.papa ? "PAPA_LESCHATS_SEGREDO" : opcoes.pat ? "PAT_LESCHATS_SEGREDO" : "LESCHATS_SEGREDO";
 const segredo = process.env[nomeDoSegredo];
 if (!segredo) {
   console.error(nomeDoSegredo + " não está no ambiente. Rode com: node --env-file=.env scripts/simular-leschats.mjs …");
@@ -94,7 +99,7 @@ if (!Number.isInteger(tentativa) || tentativa < 1 || !Number.isInteger(desvio)) 
   console.error("--tentativa e --desvio são inteiros (tentativa ≥ 1).");
   process.exit(2);
 }
-const url = opcoes.url ?? `http://localhost:${process.env.PORT || 3001}/api/${opcoes.pat ? "pat" : "agente"}/whatsapp`;
+const url = opcoes.url ?? `http://localhost:${process.env.PORT || 3001}/api/${opcoes.papa ? "papa" : opcoes.pat ? "pat" : "agente"}/whatsapp`;
 
 // ── O envelope: o §3.3 do contrato, com o que a linha de comando pediu ─────────
 const base = JSON.parse(readFileSync(new URL("../test/fixtures/leschats/mensagem-texto.json", import.meta.url), "utf8"));

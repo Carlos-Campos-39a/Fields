@@ -6,6 +6,7 @@ import {
   SESSAO_ATIVA, STATUS_AVISO, STATUS_EVENTO, STATUS_MEMORIA, STATUS_SESSAO,
 } from "../dominio/enums.js";
 import { ORIGENS_COMENTARIO, PAPEIS, TIPOS_CUPOM, TIPOS_INTERACAO, TIPOS_LOCAL } from "../pat/dominio.js";
+import { LIMITE_KM_PADRAO, ORIGENS_TREINO, PAPEIS as PAPEIS_PAPA, TIPOS_TREINO } from "../papa/dominio.js";
 import { MEMORIA_TEXTO_MAX } from "../dominio/limites.js";
 import { AVISAR_MIN_MAX } from "../dominio/avisos.js";
 import { aplicarMigracoes } from "./migracoes.js";
@@ -410,6 +411,117 @@ export const DDL_AVISOS = `
     CREATE INDEX IF NOT EXISTS avisos_envios_status_idx ON avisos_envios (status, proxima_tentativa);
 `;
 
+// ─── Papa-léguas: o bot de corrida — só tabelas novas, prefixo papa_; nada do Fields nem da Pat muda ───
+//
+// Tudo pendura no corredor (papa_corredores, um por wa_id na forma canônica): apagá-lo leva tudo o que
+// é dele. Distância em metros, tempo em segundos, ritmo em segundos por km. As métricas e as sequências
+// NÃO são guardadas: saem das linhas a cada leitura (papa/metricas.js). As medalhas são, pela data em
+// que vieram.
+//
+// Os índices únicos são regra: um plano ativo por corredor, um treino por sessão do plano.
+// conversation_id é a conversa da Les Chats, para um dia o bot poder escrever sem ser chamado.
+export const DDL_PAPA = `
+    CREATE TABLE IF NOT EXISTS papa_corredores (
+      id              TEXT PRIMARY KEY,
+      wa_id           TEXT        NOT NULL UNIQUE,
+      nome            TEXT,
+      perfil          JSONB       NOT NULL DEFAULT '{}',
+      conversation_id BIGINT,
+      criado_em       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ultima_em       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS papa_mensagens (
+      id          BIGSERIAL PRIMARY KEY,
+      corredor_id TEXT        NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,
+      papel       TEXT        NOT NULL CONSTRAINT papa_mensagens_papel_check CHECK (papel IN (${listaSql(PAPEIS_PAPA)})),
+      tipo        TEXT        NOT NULL DEFAULT 'TEXTO',
+      texto       TEXT        NOT NULL,
+      criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS papa_mensagens_corredor_idx ON papa_mensagens (corredor_id, id DESC);
+
+    CREATE TABLE IF NOT EXISTS papa_planos (
+      id           TEXT PRIMARY KEY,
+      corredor_id  TEXT        NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,
+      nome         TEXT,
+      objetivo     TEXT,
+      prova_data   TEXT,
+      ativo        BOOLEAN     NOT NULL DEFAULT true,
+      arquivado_em TEXT,
+      criado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS papa_planos_ativo_idx ON papa_planos (corredor_id) WHERE ativo;
+
+    CREATE TABLE IF NOT EXISTS papa_sessoes (
+      id          TEXT PRIMARY KEY,
+      plano_id    TEXT        NOT NULL REFERENCES papa_planos(id) ON DELETE CASCADE,
+      corredor_id TEXT        NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,
+      data        TEXT        NOT NULL,
+      tipo        TEXT        NOT NULL CONSTRAINT papa_sessoes_tipo_check CHECK (tipo IN (${listaSql(TIPOS_TREINO)})),
+      distancia_m INTEGER,
+      duracao_s   INTEGER,
+      ritmo_s     INTEGER,
+      descricao   TEXT,
+      criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS papa_sessoes_corredor_idx ON papa_sessoes (corredor_id, data);
+
+    CREATE TABLE IF NOT EXISTS papa_tenis (
+      id           TEXT PRIMARY KEY,
+      corredor_id  TEXT        NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,
+      nome         TEXT        NOT NULL,
+      km_inicial   DOUBLE PRECISION NOT NULL DEFAULT 0,
+      limite_km    DOUBLE PRECISION NOT NULL DEFAULT ${LIMITE_KM_PADRAO},
+      principal    BOOLEAN     NOT NULL DEFAULT false,
+      aposentado   BOOLEAN     NOT NULL DEFAULT false,
+      criado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS papa_tenis_corredor_idx ON papa_tenis (corredor_id);
+
+    CREATE TABLE IF NOT EXISTS papa_treinos (
+      id            TEXT PRIMARY KEY,
+      corredor_id   TEXT        NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,
+      data          TEXT        NOT NULL,
+      hora          TEXT,
+      tipo          TEXT        NOT NULL CONSTRAINT papa_treinos_tipo_check CHECK (tipo IN (${listaSql(TIPOS_TREINO)})),
+      distancia_m   INTEGER,
+      duracao_s     INTEGER,
+      fc_media      SMALLINT,
+      elevacao_m    INTEGER,
+      esforco       SMALLINT,
+      sensacao      TEXT,
+      observacao    TEXT,
+      tenis_id      TEXT        REFERENCES papa_tenis(id) ON DELETE SET NULL,
+      sessao_id     TEXT        REFERENCES papa_sessoes(id) ON DELETE SET NULL,
+      fora_do_plano BOOLEAN     NOT NULL DEFAULT false,
+      origem        TEXT        NOT NULL CONSTRAINT papa_treinos_origem_check CHECK (origem IN (${listaSql(ORIGENS_TREINO)})),
+      criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      deleted_at    TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS papa_treinos_corredor_idx ON papa_treinos (corredor_id, data) WHERE deleted_at IS NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS papa_treinos_sessao_idx ON papa_treinos (sessao_id) WHERE deleted_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS papa_dores (
+      id           TEXT PRIMARY KEY,
+      corredor_id  TEXT        NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,
+      parte        TEXT        NOT NULL,
+      intensidade  SMALLINT,
+      nota         TEXT,
+      desde        TEXT        NOT NULL,
+      resolvida_em TEXT,
+      criado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS papa_dores_corredor_idx ON papa_dores (corredor_id);
+
+    CREATE TABLE IF NOT EXISTS papa_conquistas (
+      corredor_id    TEXT NOT NULL REFERENCES papa_corredores(id) ON DELETE CASCADE,
+      codigo         TEXT NOT NULL,
+      conquistada_em TEXT NOT NULL,
+      PRIMARY KEY (corredor_id, codigo)
+    );
+`;
+
 /**
  * Schema → seed → migrações de dado. Devolve o `estado` que o app precisa saber do banco:
  * {comentariosMigrados} — false quando a migração comentarios_v1 falhou (MIGRACAO_FALHOU no log),
@@ -423,6 +535,7 @@ export async function initDB(db) {
   await db.query(DDL_A3);
   await db.query(DDL_PAT);
   await db.query(DDL_AVISOS);
+  await db.query(DDL_PAPA);
 
   // Seed if empty (conta também as excluídas: excluir tudo não ressemeia o banco)
   const { rows } = await db.query("SELECT COUNT(*) FROM entries");

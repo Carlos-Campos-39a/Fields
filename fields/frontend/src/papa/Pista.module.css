@@ -1,0 +1,16 @@
+.pista { position: relative; width: 100%; max-width: 560px; }
+.pista svg { display: block; width: 100%; height: auto; }
+.piso { fill: var(--papa-pista-funda); }
+.raia { fill: none; stroke: var(--papa-raia); stroke-width: 1.5; }
+.gramado { fill: var(--papa-gramado); stroke: var(--papa-na-pista); stroke-width: 2.5; }
+.largada { stroke: var(--papa-na-pista); stroke-width: 4; }
+.corrida, .treinos { fill: none; stroke: var(--papa-feito); stroke-width: 30; }
+.treinos { stroke: var(--papa-na-pista-2); stroke-width: 12; }
+.placar { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--papa-na-pista); }
+.placar strong { font: 700 clamp(48px, 11vw, 84px) / 0.95 var(--font-serif); font-variant-numeric: tabular-nums; }
+.placar span { font-size: var(--fs-md); }
+.placar small { margin-top: 4px; color: var(--papa-na-pista-2); font-size: var(--fs-sm); }
+@media (max-width: 480px) {
+  .placar span { font-size: var(--fs-base); }
+  .placar small { font-size: var(--fs-xs); }
+}

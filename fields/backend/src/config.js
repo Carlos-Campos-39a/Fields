@@ -224,6 +224,45 @@ function configDaPat(env, problemas, agente) {
   });
 }
 
+// ─── Papa-léguas · o bot de corrida ───
+
+export const PADROES_PAPA = Object.freeze({ PAPA_EFFORT: "low", PAPA_LIMITE_DIARIO: 60 });
+
+/**
+ * O Papa-léguas, também com liga/desliga e segredo próprios. O segredo não pode ser o de outro bot: a
+ * assinatura é o que diz de qual bot a mensagem é, e um vazado não pode abrir os outros.
+ */
+function configDoPapa(env, problemas, agente) {
+  const habilitado = flagLigada(env.PAPA_HABILITADO);
+  const segredo = env.PAPA_LESCHATS_SEGREDO ? String(env.PAPA_LESCHATS_SEGREDO) : null;
+  if (habilitado) {
+    if (!segredo) problemas.faltando.push("PAPA_LESCHATS_SEGREDO");
+    else if (/\s/.test(segredo)) problemas.invalidas.push("PAPA_LESCHATS_SEGREDO (tem espaço ou quebra de linha: cole sem eles, nos dois lados)");
+    else if (segredo.length < 32) problemas.curtas.push("PAPA_LESCHATS_SEGREDO");
+    else if ([env.LESCHATS_SEGREDO, env.PAT_LESCHATS_SEGREDO].includes(segredo)) {
+      problemas.invalidas.push("PAPA_LESCHATS_SEGREDO (é igual ao de outro bot: gere um só para este)");
+    }
+    if (!agente.modeloFalso && !agente.apiKey && !problemas.faltando.includes("ANTHROPIC_API_KEY")) {
+      problemas.faltando.push("ANTHROPIC_API_KEY");
+    }
+  }
+  const effort = String(env.PAPA_EFFORT ?? "").trim() || PADROES_PAPA.PAPA_EFFORT;
+  if (!EFFORTS.includes(effort)) problemas.invalidas.push(`PAPA_EFFORT (use ${EFFORTS.join(", ")})`);
+  const limiteDiario = Number(String(env.PAPA_LIMITE_DIARIO ?? "").trim() || PADROES_PAPA.PAPA_LIMITE_DIARIO);
+  if (!Number.isInteger(limiteDiario) || limiteDiario <= 0) problemas.invalidas.push("PAPA_LIMITE_DIARIO (inteiro maior que zero)");
+  return Object.freeze({
+    habilitado,
+    segredo: habilitado || segredoUtilizavel(segredo) ? segredo : null,
+    modeloFalso: agente.modeloFalso,
+    apiKey: agente.apiKey,
+    modelo: String(env.PAPA_MODELO ?? "").trim() || agente.modelo,
+    effort,
+    orcamentoMs: 100_000,
+    maxChamadas: 8,
+    limiteDiario,
+  });
+}
+
 // ─── Fase 2 · os avisos ───
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -270,6 +309,7 @@ export function carregarConfig(env = process.env) {
   const agente = configDoAgente(env, problemas);
   const whatsapp = configDoWhatsapp(env, problemas);
   const pat = configDaPat(env, problemas, agente);
+  const papa = configDoPapa(env, problemas, agente);
   const avisos = configDosAvisos(env, whatsapp, problemas);
   if (whatsapp.habilitado && agente.orcamentoMs.whatsapp > ORCAMENTO_WHATSAPP_MAX_S * 1000) {
     problemas.invalidas.push(
@@ -293,6 +333,7 @@ export function carregarConfig(env = process.env) {
     agente,
     whatsapp,
     pat,
+    papa,
     avisos,
   });
 }

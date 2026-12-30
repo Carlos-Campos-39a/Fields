@@ -18,6 +18,7 @@ const DE_UMA_TECLA = Object.freeze({
   4: "kanban",
   5: "agenda",
   6: "pat",
+  7: "papa",
 });
 
 /**
@@ -62,6 +63,7 @@ export function listaDeAtalhos(nav = globalThis.navigator) {
         { teclas: ["4"], rotulo: "Kanban" },
         { teclas: ["5"], rotulo: "Agenda" },
         { teclas: ["6"], rotulo: "Pat" },
+        { teclas: ["7"], rotulo: "Papa-léguas" },
         { teclas: ["V"], rotulo: "Voltar" },
       ],
     },

@@ -37,7 +37,7 @@ export function useDados(buscar, chave, intervaloMs = 0) {
       if (minha === seq.current) setEstado({ chave, dados, erro: null });
     } catch (erro) {
       if (minha !== seq.current) return;
-      avisar("PAT_LEITURA_FALHOU", "não deu para ler da API", camposDoErro(erro));
+      avisar("LEITURA_FALHOU", "não deu para ler da API", camposDoErro(erro));
       setEstado((e) => (e.chave === chave && e.dados ? e : { chave, dados: null, erro }));
     }
   }, [chave]);

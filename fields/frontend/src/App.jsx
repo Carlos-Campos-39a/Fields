@@ -6,7 +6,7 @@ import { acaoDoTeclado, ehCampo } from "./lib/atalhos.js";
 import { useOntologia } from "./lib/ontologia.js";
 import { useEhMobile } from "./lib/useEhMobile.js";
 import { useFalha } from "./lib/useFalha.js";
-import { formatHash, useHashRoute } from "./lib/useHashRoute.js";
+import { COM_CASCA, formatHash, useHashRoute } from "./lib/useHashRoute.js";
 import { AgendaView } from "./agenda/AgendaView.jsx";
 import { CardsView } from "./entries/CardsView.jsx";
 import { EntryEmpty } from "./entries/EntryEmpty.jsx";
@@ -21,6 +21,7 @@ import { Sidebar } from "./layout/Sidebar.jsx";
 import { TopBar } from "./layout/TopBar.jsx";
 import { Trilho } from "./layout/Trilho.jsx";
 import { VISTAS } from "./layout/vistas.js";
+import { PapaShell } from "./papa/PapaShell.jsx";
 import { PatShell } from "./pat/PatShell.jsx";
 import { ProjectsView } from "./projects/ProjectsView.jsx";
 import { useTema } from "./theme/useTema.js";
@@ -35,7 +36,7 @@ import styles from "./App.module.css";
  *            rota, caixa de captura em #/notas)
  *   celular  UMA coisa por vez + a MobileNav embaixo: #/notas é a lista (a coluna em largura cheia)
  *            com a caixa de captura, #/notas/:id e as outras vistas são o painel.
- *   #/pat    a exceção: outra marca, com a própria casca. Sem trilho, barra nem atalhos do Fields';
+ *   #/pat e #/papa   a exceção: outra marca, com a própria casca. Sem trilho, barra nem atalhos do Fields';
  *            daqui só a rota e a guarda de saída.
  *
  * Toda troca de rota passa pela guarda de saída (useHashRoute): com uma edição não salva aberta,
@@ -173,7 +174,7 @@ export default function App() {
   const anteriorId = idx > 0 ? entries[idx - 1].id : null;
   const proximaId = idx >= 0 && idx < entries.length - 1 ? entries[idx + 1].id : null;
 
-  const naPat = view === "pat";
+  const comCasca = COM_CASCA.includes(view);
   const mostrarSidebar = ehMobile ? view === "notas" && !id : view === "notas" || view === "cards";
   const mostrarPainel = view === "home" || !ehMobile || view !== "notas" || Boolean(id);
   const mostrarCaptura = view === "notas" && (!ehMobile || !id);
@@ -194,7 +195,7 @@ export default function App() {
 
   // Com um diálogo ou um popover ([data-lado], ui/Popover) aberto, o teclado é dele.
   useEffect(() => {
-    if (naPat) return undefined;
+    if (comCasca) return undefined;
     const aoTeclar = (e) => {
       if (e.defaultPrevented) return;
       const acao = acaoDoTeclado(e, { emCampo: ehCampo(e.target) });
@@ -204,7 +205,7 @@ export default function App() {
     };
     window.addEventListener("keydown", aoTeclar);
     return () => window.removeEventListener("keydown", aoTeclar);
-  }, [naPat]);
+  }, [comCasca]);
 
   const comandos = [
     { id: "conversar", rotulo: "Conversar com o Fields", termos: "chat perguntar assistente", icone: "message", tecla: "C", executar: () => conversar() },
@@ -252,8 +253,10 @@ export default function App() {
     conteudo = <KanbanView />;
   } else if (view === "agenda") {
     conteudo = <AgendaView />;
-  } else if (naPat) {
+  } else if (view === "pat") {
     conteudo = <PatShell rota={rota} navegar={navegar} />;
+  } else if (view === "papa") {
+    conteudo = <PapaShell rota={rota} navegar={navegar} />;
   }
 
   const captura = mostrarCaptura && (
@@ -268,7 +271,7 @@ export default function App() {
   return (
     <div className={styles.casca}>
       <div className={styles.area}>
-        {!ehMobile && !naPat && <Trilho rota={rota} onBuscar={abrirBusca} onAtalhos={abrirAjuda} />}
+        {!ehMobile && !comCasca && <Trilho rota={rota} onBuscar={abrirBusca} onAtalhos={abrirAjuda} />}
         {mostrarSidebar && (
           <Sidebar
             ehMobile={ehMobile}
@@ -287,7 +290,7 @@ export default function App() {
 
         {mostrarPainel && (
           <main className={styles.painel}>
-            {view !== "home" && !naPat && (
+            {view !== "home" && !comCasca && (
               <TopBar
                 ehMobile={ehMobile}
                 rota={rota}
@@ -314,7 +317,7 @@ export default function App() {
       </div>
 
       {ehMobile && captura}
-      {ehMobile && !naPat && <MobileNav rota={rota} navegar={navegar} onBuscar={abrirBusca} />}
+      {ehMobile && !comCasca && <MobileNav rota={rota} navegar={navegar} onBuscar={abrirBusca} />}
 
       {janela === "paleta" && (
         <Paleta
