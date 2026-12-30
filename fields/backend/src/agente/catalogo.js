@@ -116,9 +116,9 @@ export function catalogo({ operacoes } = {}) {
 // opcionais somados em todos os schemas strict, e 16 parâmetros com união (anyOf ou `type` em
 // lista). Acima disso o request é recusado inteiro, com 400.
 //
-// O catálogo inteiro passa longe: 37 ferramentas, 65 opcionais, 3 uniões (desde a A2c). Com `strict`
+// O catálogo inteiro passa longe: 39 ferramentas, 66 opcionais, 3 uniões (desde a A2c; Procurar e ConsultarMemoria vieram depois). Com `strict`
 // em todas, o motor pararia em TODOS os canais no dia em que a escrita fosse ligada — e o modo só
-// leitura (11 ferramentas, 21 opcionais) cabe, o que esconderia o defeito justamente durante o
+// leitura (13 ferramentas, 22 opcionais) cabe, o que esconderia o defeito justamente durante o
 // rollout. Por isso as ferramentas saem SEM `strict`, como no CRM (bind_tools sem strict): o zod
 // (validarArgs) é a autoridade e devolve ARGUMENTOS_INVALIDOS com os campos, que o modelo corrige na
 // rodada seguinte.

@@ -52,10 +52,10 @@ test("toda operação tem executor do tipo certo — e todo executor é de uma o
   for (const n of [...Object.keys(READ_EXECUTORS), ...Object.keys(WRITE_EXECUTORS)]) assert.ok(universo.has(n), n);
 });
 
-test("as operações são as do plano: 11 leituras e 26 escritas, nomes únicos", () => {
+test("as operações são as do plano: 13 leituras e 26 escritas, nomes únicos", () => {
   // A2c: + Lixeira (READ); + Restaurar{Entrada,Projeto,Frente,Tarefa,Reuniao}, ExcluirComentario e
-  // RestaurarComentario (WRITE). Mudar estes números é decisão, não efeito colateral.
-  assert.equal(base.read.length, 11);
+  // RestaurarComentario (WRITE). Fase 1 do Fields no celular: + Procurar e ConsultarMemoria (READ). Mudar estes números é decisão, não efeito colateral.
+  assert.equal(base.read.length, 13);
   assert.equal(base.write.length, 26);
   assert.equal(new Set(nomes(BASE)).size, BASE.length);
   // Sem a flag no ambiente de teste, as ativas são a base inteira.
@@ -165,7 +165,7 @@ test("a flag de verdade, lida no import: só READ em OPERATIONS, no prompt e no 
   });
   assert.equal(r.status, 0, r.stderr);
   const saida = JSON.parse(r.stdout);
-  assert.ok(saida.ops.length === 11 && saida.ops.every((t) => t === "READ"));
+  assert.ok(saida.ops.length === 13 && saida.ops.every((t) => t === "READ"));
   assert.deepEqual(saida.writes, []);
   assert.ok(!saida.prompt.includes("NovaTarefa ["));
   assert.match(saida.prompt, /somente consulta/);
@@ -410,12 +410,32 @@ test("o MCP não recebe bloco de contexto: o prompt dele não promete <contexto>
   const agir = mcp.slice(mcp.indexOf("COMO AGIR"), mcp.indexOf("COMO FALAR"));
   assert.match(agir, /DATA ausente → hoje\..*`data` de ResumoDoDia/s, "a regra da data aponta a fonte que existe no canal");
   assert.match(mcp, /fuso America\/Sao_Paulo\) é o campo `data` de ResumoDoDia/);
-  assert.match(mcp, /memória .* não é visível neste canal/);
+  assert.match(mcp, /memória .* não chega sozinha neste canal: leia-a com ConsultarMemoria/);
   // A tela e o WhatsApp continuam com o bloco do motor.
   for (const canal of ["web", "whatsapp"]) {
     const p = systemPrompt({ canal });
     assert.ok(p.includes("CONTEXTO DO TURNO") && p.includes("<contexto agora=") && p.includes("<memoria>"), canal);
     assert.ok(!p.includes("`data` de ResumoDoDia"), canal);
+  }
+});
+
+test("ele se chama Fields na tela e no WhatsApp; no MCP, quem lê é outro assistente e não troca de nome", () => {
+  for (const canal of ["web", "whatsapp"]) {
+    assert.ok(systemPrompt({ canal }).startsWith("Você se chama Fields e é o assistente pessoal do Carlos."), canal);
+  }
+  assert.ok(systemPrompt({ canal: "mcp" }).startsWith("Você é o assistente do Fields', o workspace pessoal do Carlos"));
+});
+
+test("procurar antes de dizer que não sabe, e nenhuma promessa de avisar — nos três canais, também só leitura", () => {
+  for (const canal of CANAIS) {
+    for (const operacoes of [BASE, SO_LEITURA]) {
+      const p = systemPrompt({ canal, operacoes });
+      assert.match(p, /Nunca diga que não sabe ou que não tem antes de procurar/, canal);
+      assert.match(p, /nada no Fields avisa o Carlos na hora marcada/, canal);
+      // Registrar o lembrete é escrita: a instrução some com ela.
+      assert.equal(p.includes("você ainda não avisa na hora"), operacoes === BASE, canal);
+    }
+    assert.match(systemPrompt({ canal }), /GUARDAR: informação para consultar depois .* = nota com NovaEntrada/, canal);
   }
 });
 
@@ -582,8 +602,8 @@ test("orcamentoStrict mede de verdade: o catálogo inteiro em strict estoura (é
   const tudoStrict = (operacoes) => ferramentasClaude({ operacoes }).map((f) => ({ ...f, strict: true }));
   // A2c: +8 ferramentas; os Restaurar*/ExcluirComentario só têm o id (obrigatório), e a Lixeira
   // soma 3 opcionais (tipo, desde_dias com default, limite).
-  assert.deepEqual(orcamentoStrict(tudoStrict(BASE)), { ferramentas: 37, opcionais: 65, unioes: 3 });
-  assert.deepEqual(orcamentoStrict(tudoStrict(SO_LEITURA)), { ferramentas: 11, opcionais: 21, unioes: 0 },
+  assert.deepEqual(orcamentoStrict(tudoStrict(BASE)), { ferramentas: 39, opcionais: 66, unioes: 3 });
+  assert.deepEqual(orcamentoStrict(tudoStrict(SO_LEITURA)), { ferramentas: 13, opcionais: 22, unioes: 0 },
     "só leitura cabe — o que escondia o defeito no rollout");
   // Só `strict: true` conta, e o que está em `required` não é opcional; anyOf e type em lista são união.
   assert.deepEqual(orcamentoStrict([

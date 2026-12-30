@@ -11,7 +11,7 @@ import { tx } from "../db/pool.js";
 import { hojeISO } from "../lib/datas.js";
 import { sucesso, recusa } from "../lib/erros.js";
 import { entradaDoAgente, toEntry } from "./serializadores.js";
-import { padraoContem, sqlSemAcento } from "../lib/texto.js";
+import { padraoContem, sqlSemAcento, sqlTodasAsPalavras } from "../lib/texto.js";
 import { registrar } from "./historico.js";
 import { excluirLogico, restaurarLogico } from "./exclusao.js";
 import { comentariosMigrados, executarLegado, legadosDe, logarLegado, planejarLegado } from "./comentarios.js";
@@ -168,7 +168,7 @@ export async function restaurarEntrada(db, ctx, id) {
 }
 
 /**
- * A2 · a busca do agente: texto sem caixa nem acento (título, conteúdo e tags), tipos, intervalo de
+ * A2 · a busca do agente: todas as palavras, sem caixa nem acento (título, conteúdo e tags), tipos, intervalo de
  * data (inclusivo, sobre o TEXT ISO de entries.date), fixadas. Mais nova primeiro.
  */
 export async function buscarEntradas(db, _ctx, { texto, tipos, de, ate, fixadas, limite = 20 } = {}) {
@@ -176,8 +176,9 @@ export async function buscarEntradas(db, _ctx, { texto, tipos, de, ate, fixadas,
   const params = [];
   const p = (v) => { params.push(v); return `$${params.length}`; };
   if (texto) {
-    const t = p(padraoContem(texto));
-    where.push(`(${sqlSemAcento("title")} LIKE ${t} OR ${sqlSemAcento("content")} LIKE ${t} OR ${sqlSemAcento("tags::text")} LIKE ${t})`);
+    // Por palavras; só pontuação ("???") cai no trecho literal, em vez de listar tudo.
+    where.push(sqlTodasAsPalavras(texto, ["title", "content", "tags::text"], p)
+      ?? `${sqlSemAcento("title || ' ' || content")} LIKE ${p(padraoContem(texto))}`);
   }
   if (Array.isArray(tipos) && tipos.length) where.push(`type = ANY(${p(tipos)})`);
   if (de) where.push(`date >= ${p(de)}`);

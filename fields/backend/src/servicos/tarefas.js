@@ -12,7 +12,7 @@ import { registrar } from "./historico.js";
 import { excluirLogico, restaurarLogico } from "./exclusao.js";
 import { comentariosMigrados, executarLegado, legadosDe, logarLegado, planejarLegado } from "./comentarios.js";
 import { COLUNAS_KANBAN, COLUNA_FEITO, STATUS_CONCLUIDO } from "../dominio/enums.js";
-import { padraoContem, sqlSemAcento } from "../lib/texto.js";
+import { padraoContem, sqlSemAcento, sqlTodasAsPalavras } from "../lib/texto.js";
 
 export const CAMPOS_EDITAVEIS_TAREFA = ["name", "acao", "status", "stakeholder", "deadline", "holder", "sort_order", "comments", "kanban_status", "start_date"];
 
@@ -144,8 +144,9 @@ export async function buscarTarefas(db, _ctx, {
   const p = (v) => { params.push(v); return `$${params.length}`; };
 
   if (texto) {
-    const t = p(padraoContem(texto));
-    where.push(`(${sqlSemAcento("t.name")} LIKE ${t} OR ${sqlSemAcento("t.acao")} LIKE ${t} OR ${sqlSemAcento("t.stakeholder")} LIKE ${t})`);
+    // Por palavras; só pontuação cai no trecho literal, em vez de listar tudo.
+    where.push(sqlTodasAsPalavras(texto, ["t.name", "t.acao", "t.stakeholder"], p)
+      ?? `${sqlSemAcento("t.name")} LIKE ${p(padraoContem(texto))}`);
   }
   if (projetoId) where.push(`p.id = ${p(projetoId)}`);
   if (frenteId) where.push(`f.id = ${p(frenteId)}`);
