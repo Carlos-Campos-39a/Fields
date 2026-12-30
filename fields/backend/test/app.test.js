@@ -397,7 +397,7 @@ test("POST /api/entries sem data usa o hoje de Brasília", async () => {
 });
 
 // ─── Guardas reflexivas ───
-test("as URLs são exatamente as de antes, mais as três de auth, as dez da A1, as seis da A2, as quatro do chat (A2b), o webhook do WhatsApp (A3) e as da Pat", async () => {
+test("as URLs são exatamente as de antes, mais as três de auth, as dez da A1, as seis da A2, as quatro do chat (A2b), o webhook do WhatsApp (A3), as da Pat e as do Papa-léguas", async () => {
   const s = await subir();
   try {
     const rotas = s.app.locals.rotas.map((r) => `${r.metodo} ${r.template}`).sort();
@@ -430,6 +430,14 @@ test("as URLs são exatamente as de antes, mais as três de auth, as dez da A1, 
       "PATCH /api/pat/locais/:id", "POST /api/pat/contatos/:id/renovar-link", "POST /api/pat/coordenadas",
       "POST /api/pat/cupons", "POST /api/pat/dicas", "POST /api/pat/locais",
       "POST /api/pat/locais/:id/comentarios", "POST /api/pat/locais/:id/restaurar", "POST /api/pat/whatsapp",
+      // O Papa-léguas
+      "GET /api/papa/corredores", "GET /api/papa/corredores/:id", "DELETE /api/papa/corredores/:id", "PATCH /api/papa/corredores/:id/perfil",
+      "POST /api/papa/corredores/:id/treinos", "PATCH /api/papa/corredores/:id/treinos/:treinoId", "DELETE /api/papa/corredores/:id/treinos/:treinoId",
+      "POST /api/papa/corredores/:id/plano", "POST /api/papa/corredores/:id/sessoes",
+      "PATCH /api/papa/corredores/:id/sessoes/:sessaoId", "DELETE /api/papa/corredores/:id/sessoes/:sessaoId",
+      "POST /api/papa/corredores/:id/tenis", "PATCH /api/papa/corredores/:id/tenis/:tenisId", "DELETE /api/papa/corredores/:id/tenis/:tenisId",
+      "POST /api/papa/corredores/:id/dores", "PATCH /api/papa/corredores/:id/dores/:dorId", "DELETE /api/papa/corredores/:id/dores/:dorId",
+      "POST /api/papa/ler-plano", "POST /api/papa/whatsapp",
     ].sort());
   } finally { await s.fechar(); }
 });
@@ -439,6 +447,7 @@ test("toda rota fora de ROTAS_PUBLICAS responde 401 sem credencial", async () =>
   // Les Chats (test/whatsapp.test.js cobre a recusa sem ele).
   assert.deepEqual([...ROTAS_PUBLICAS], [
     "GET /api/health", "POST /api/auth/login", "POST /api/agente/whatsapp", "POST /api/pat/whatsapp", "GET /api/pat/p/:token",
+    "POST /api/papa/whatsapp",
   ], "a guarda da guarda");
   const s = await subir();
   try {

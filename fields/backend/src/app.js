@@ -5,7 +5,8 @@
 // (rotas/agente.js); sem ele, o modelo sai da config e a persistência é o banco. As dependências do
 // motor são montadas UMA vez e divididas entre o chat da tela e o WhatsApp (A3). `whatsapp` são as
 // costuras do webhook (rotas/whatsapp.js): a loja dos eventos e a espera do turno em voo. `pat`, as da
-// Pat (rotas/patWhatsapp.js e rotas/pat.js): o modelo, o relógio e quem resolve o link do Maps.
+// Pat (rotas/patWhatsapp.js e rotas/pat.js): o modelo, o relógio e quem resolve o link do Maps. `papa`, as
+// do Papa-léguas (rotas/papaWhatsapp.js e rotas/papa.js): o modelo e o relógio.
 //
 // Ordem: log de request → rotas públicas (health, login, o webhook do WhatsApp) → exigirAuth → JSON
 // → rotas protegidas → tratador de erro. O webhook é público porque quem o autentica é o HMAC da Les
@@ -32,19 +33,22 @@ import { criarDepsDoMotor, rotasAgente } from "./rotas/agente.js";
 import { rotasWhatsapp } from "./rotas/whatsapp.js";
 import { rotasPat, rotasPatPublicas } from "./rotas/pat.js";
 import { rotasPatWhatsapp } from "./rotas/patWhatsapp.js";
+import { rotasPapa } from "./rotas/papa.js";
+import { rotasPapaWhatsapp } from "./rotas/papaWhatsapp.js";
 
 /**
  * As únicas rotas que respondem sem credencial de sessão. Um teste trava esta lista. O webhook do
  * WhatsApp (A3) tem a credencial dele — o HMAC da Les Chats, conferido na própria rota —, e o da Pat
- * também, com outro segredo. A página do cliente da Pat é aberta pelo token assinado que vai na URL.
+ * também, com outro segredo; o do Papa-léguas, com um terceiro. A página do cliente da Pat é aberta pelo token assinado que vai na URL.
  */
 export const ROTAS_PUBLICAS = Object.freeze([
   "GET /api/health", "POST /api/auth/login", "POST /api/agente/whatsapp", "POST /api/pat/whatsapp", "GET /api/pat/p/:token",
+  "POST /api/papa/whatsapp",
 ]);
 
 const PG_CODIGO = /^[0-9A-Z]{5}$/; // SQLSTATE: seguro de logar, ao contrário da mensagem do pg
 
-export function criarApp({ config, db, estado, limitador = criarLimitador(), motor, whatsapp, pat } = {}) {
+export function criarApp({ config, db, estado, limitador = criarLimitador(), motor, whatsapp, pat, papa } = {}) {
   if (!config) throw new TypeError("criarApp: config é obrigatória");
   if (!db) throw new TypeError("criarApp: db é obrigatório");
   // Sem default: um app que "achasse" o modo dos comentários leria de um lugar e escreveria em outro.
@@ -62,6 +66,7 @@ export function criarApp({ config, db, estado, limitador = criarLimitador(), mot
     // A3: o webhook da Les Chats. Lê o corpo cru com o próprio express.raw.
     rotasWhatsapp({ db, estado, config, depsMotor, whatsapp }),
     rotasPatWhatsapp({ db, config, pat }), rotasPatPublicas({ db, config }),
+    rotasPapaWhatsapp({ db, config, papa }),
   ];
   const protegidas = [
     rotasAuth(),
@@ -70,6 +75,7 @@ export function criarApp({ config, db, estado, limitador = criarLimitador(), mot
     // A2: a ontologia (catálogo, operações, prompt) e o que a tela pede ao agente sem o modelo.
     rotasOps({ db, estado }), rotasOntologia(), rotasAgente({ db, estado, config, depsMotor }),
     rotasPat({ db, config, pat }),
+    rotasPapa({ db, papa }),
   ];
   const tabela = tabelaDeRotas("/api", [...publicas, ...protegidas]);
   const rotaDe = (req) => rotaDaTabela(req, tabela);
