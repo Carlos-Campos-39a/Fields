@@ -65,7 +65,7 @@ function envelope(textoDaMensagem, eventId) {
   return Buffer.from(JSON.stringify(o, null, 2));
 }
 
-async function cenario(roteiro, fn) {
+async function cenario(roteiro, fn, cfg) {
   const schema = `test_${randomBytes(6).toString("hex")}`;
   await comAdmin((c) => c.query(`CREATE SCHEMA ${schema}`));
   const pool = new pg.Pool({
@@ -76,7 +76,7 @@ async function cenario(roteiro, fn) {
   try {
     const estado = await initDB(pool);
     const cliente = modeloFalso(roteiro);
-    const app = criarApp({ config: await config(), db: pool, estado, motor: { cliente } });
+    const app = criarApp({ config: cfg ?? await config(), db: pool, estado, motor: { cliente } });
     const servidor = await new Promise((ok) => { const s = app.listen(0, "127.0.0.1", () => ok(s)); });
     const base = `http://127.0.0.1:${servidor.address().port}`;
     const bearer = async (metodo, caminho, body) => {
@@ -202,4 +202,14 @@ test("limparEventosAntigos: só o que passou de 7 dias sai (inclusive um EM_VOO 
     // O CHECK do status: só os dois do enum.
     await assert.rejects(pool.query("INSERT INTO eventos_recebidos (event_id, status) VALUES ('x', 'OUTRO')"), (err) => err.code === "23514");
   });
+});
+
+test("avisos ligados: a mensagem do Carlos devolve à fila o que esperava a janela de 24 h", { skip }, async () => {
+  const comAvisos = { ...(await config()), avisos: { habilitado: true } };
+  await cenario([{ content: [texto("Oi!")] }], async ({ whatsapp, pool }) => {
+    await pool.query("INSERT INTO avisos_envios (chave, entrada_id, para, texto, status) SELECT 'e:x:1', id, NOW(), 'x', 'ESPERANDO' FROM entries LIMIT 1");
+    await whatsapp(envelope("oi", "wamid.avisos-1"));
+    const { rows } = await pool.query("SELECT status FROM avisos_envios");
+    assert.deepEqual(rows, [{ status: "PENDENTE" }]);
+  }, comAvisos);
 });

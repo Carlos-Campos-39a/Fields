@@ -112,3 +112,16 @@ export const ROLES_MENSAGEM = Object.freeze(["user", "assistant"]);
  */
 export const STATUS_EVENTO = Object.freeze(["EM_VOO", "CONCLUIDO"]);
 export const [EVENTO_EM_VOO, EVENTO_CONCLUIDO] = STATUS_EVENTO;
+
+// ─── Fase 2 · avisos no WhatsApp ───
+
+/** entries.repetir — de quanto em quanto tempo um lembrete com aviso volta. */
+export const REPETICOES = Object.freeze(["NUNCA", "DIARIA", "DIAS_UTEIS", "SEMANAL", "MENSAL", "ANUAL"]);
+export const [REPETE_NUNCA, REPETE_DIARIA, REPETE_DIAS_UTEIS, REPETE_SEMANAL, REPETE_MENSAL, REPETE_ANUAL] = REPETICOES;
+
+/**
+ * avisos_envios.status. ESPERANDO: a janela de 24 h está fechada; sai quando o Carlos escrever.
+ * DESCARTADO: não há mais o que avisar (o `motivo` diz por quê).
+ */
+export const STATUS_AVISO = Object.freeze(["PENDENTE", "ENVIADO", "ESPERANDO", "FALHOU", "DESCARTADO"]);
+export const [AVISO_PENDENTE, AVISO_ENVIADO, AVISO_ESPERANDO, AVISO_FALHOU, AVISO_DESCARTADO] = STATUS_AVISO;

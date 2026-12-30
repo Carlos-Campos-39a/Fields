@@ -16,8 +16,9 @@
 // a regra é sempre o zod.
 
 import { z } from "zod";
-import { ALVOS_COMENTARIO, COLUNAS_KANBAN, ENTIDADES, HOLDERS, STATUS, TIPOS_ENTRADA } from "../dominio/enums.js";
+import { ALVOS_COMENTARIO, COLUNAS_KANBAN, ENTIDADES, HOLDERS, REPETICOES, STATUS, TIPOS_ENTRADA } from "../dominio/enums.js";
 import { MEMORIA_TEXTO_MAX } from "../dominio/limites.js";
+import { AVISAR_MIN_MAX, HORA_PADRAO_AVISO } from "../dominio/avisos.js";
 import { TEXTO_MAX as COMENTARIO_TEXTO_MAX } from "../servicos/comentarios.js";
 
 // As mensagens de validação vão ao modelo (e ao MCP) como `campos` do ARGUMENTOS_INVALIDOS. Em
@@ -38,6 +39,8 @@ const tipoEntrada = z.enum([...TIPOS_ENTRADA]);
 const status = z.enum([...STATUS]);
 const coluna = z.enum([...COLUNAS_KANBAN]);
 const holder = z.enum([...HOLDERS]);
+const repetir = z.enum([...REPETICOES]);
+const avisarMin = z.number().int().min(0).max(AVISAR_MIN_MAX);
 
 // ── Leitura ───────────────────────────────────────────────────────────────────
 
@@ -161,6 +164,11 @@ const NovaEntrada = z.strictObject({
   data: data("Dia da entrada (num evento ou lembrete, o dia do compromisso). Omita para hoje.").optional(),
   hora: hora("Hora do evento ou lembrete.").optional(),
   fixada: z.boolean().describe("true = fixa no topo da lista.").optional(),
+  avisar_min: avisarMin.describe(
+    `Aviso, em minutos ANTES da hora: 0 = na hora, 30 = meia hora antes (até ${AVISAR_MIN_MAX}, uma semana). ` +
+    `Só em lembrete e evento; sem hora marcada, conta das ${HORA_PADRAO_AVISO}. Omitido num lembrete com hora ou dia futuro: 0.`
+  ).optional(),
+  repetir: repetir.describe("De quanto em quanto tempo o aviso se repete, a partir de `data` (padrão: NUNCA).").optional(),
 }).describe(
   "Cria uma nota, um evento ou um lembrete. Deduza o tipo do pedido ('me lembra de…' é lembrete) " +
   "e resolva datas relativas para AAAA-MM-DD antes de enviar."
@@ -175,6 +183,8 @@ const EditarEntrada = z.strictObject({
   data: data("Nova data.").optional(),
   hora: hora("Nova hora; null tira a hora.").nullable().optional(),
   fixada: z.boolean().describe("true fixa; false desafixa.").optional(),
+  avisar_min: avisarMin.describe("Novo aviso, em minutos antes da hora (0 = na hora); null desliga o aviso.").nullable().optional(),
+  repetir: repetir.describe("Nova repetição do aviso; NUNCA para de repetir.").optional(),
 }).describe(
   "Edita uma entrada EXISTENTE, preservando o histórico. Use para adiar, renomear, fixar ou mudar " +
   "o tipo — nunca exclua e recrie. Envie apenas os campos que devem mudar."
@@ -366,7 +376,7 @@ export const SCHEMAS = {
 export const MAPAS = {
   EditarEntrada: {
     entrada_id: "id", tipo: "type", titulo: "title", conteudo: "content", tags: "tags",
-    data: "date", hora: "time", fixada: "pinned",
+    data: "date", hora: "time", fixada: "pinned", avisar_min: "avisar_min", repetir: "repetir",
   },
   EditarProjeto: { projeto_id: "id", nome: "name", status: "status", holder: "holder" },
   EditarFrente: { frente_id: "id", nome: "name" },

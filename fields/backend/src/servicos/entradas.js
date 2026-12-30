@@ -12,11 +12,13 @@ import { hojeISO } from "../lib/datas.js";
 import { sucesso, recusa } from "../lib/erros.js";
 import { entradaDoAgente, toEntry } from "./serializadores.js";
 import { padraoContem, sqlSemAcento, sqlTodasAsPalavras } from "../lib/texto.js";
+import { REPETE_NUNCA, REPETICOES, TIPO_NOTA, TIPOS_AGENDADOS } from "../dominio/enums.js";
+import { AVISAR_MIN_MAX } from "../dominio/avisos.js";
 import { registrar } from "./historico.js";
 import { excluirLogico, restaurarLogico } from "./exclusao.js";
 import { comentariosMigrados, executarLegado, legadosDe, logarLegado, planejarLegado } from "./comentarios.js";
 
-export const CAMPOS_EDITAVEIS_ENTRADA = ["type", "title", "content", "tags", "date", "time", "pinned", "threads"];
+export const CAMPOS_EDITAVEIS_ENTRADA = ["type", "title", "content", "tags", "date", "time", "pinned", "avisar_min", "repetir", "threads"];
 const CAMPOS_JSONB = ["tags", "threads"];
 
 // O que o histórico audita: os editáveis (updated_at muda a todo PATCH e não é dado). `threads` só
@@ -90,19 +92,34 @@ export async function obterEntrada(db, ctx, id) {
   return sucesso({ entry, related });
 }
 
-export async function criarEntrada(db, ctx, { type, title, content, tags, date, time, pinned } = {}) {
+// O PATCH da tela passa o corpo direto: sem isto, um valor torto viraria 500 no CHECK do banco. E numa
+// nota o aviso nunca tocaria: melhor recusar do que guardar uma promessa.
+function avisoValido({ avisar_min: min, repetir }, tipo) {
+  const pede = (min !== undefined && min !== null) || (repetir !== undefined && repetir !== REPETE_NUNCA);
+  return (min === undefined || min === null || (Number.isInteger(min) && min >= 0 && min <= AVISAR_MIN_MAX)) &&
+    (repetir === undefined || REPETICOES.includes(repetir)) && (!pede || TIPOS_AGENDADOS.includes(tipo));
+}
+
+/** Repetir sem aviso não faria nada: quem pede para repetir quer ser avisado, na hora. */
+const comAvisoSeRepete = (campos, minAtual) =>
+  (campos.repetir !== undefined && campos.repetir !== REPETE_NUNCA && (campos.avisar_min ?? minAtual ?? null) === null
+    ? { ...campos, avisar_min: 0 } : campos);
+
+export async function criarEntrada(db, ctx, { type, title, content, tags, date, time, pinned, ...aviso } = {}) {
   if (!title || !content) return recusa("TITULO_E_CONTEUDO_OBRIGATORIOS");
+  if (!avisoValido(aviso, type || TIPO_NOTA)) return recusa("AVISO_INVALIDO");
+  const { avisar_min, repetir } = comAvisoSeRepete(aviso);
   const migrados = comentariosMigrados(ctx);
 
   const id = uuidv4();
   return tx(db, async (c) => {
     await c.query(
-      `INSERT INTO entries (id, type, title, content, tags, date, time, pinned, threads)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'[]')`,
+      `INSERT INTO entries (id, type, title, content, tags, date, time, pinned, avisar_min, repetir, threads)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'[]')`,
       [id, type || "note", title.trim(), content.trim(),
        JSON.stringify(Array.isArray(tags) ? tags : []),
        date || hojeISO(),
-       time || null, pinned || false]
+       time || null, pinned || false, avisar_min ?? null, repetir ?? REPETE_NUNCA]
     );
     const { rows } = await c.query("SELECT * FROM entries WHERE id = $1", [id]);
     await registrar(c, ctx, { entidade_tipo: "ENTRADA", entidade_id: id, acao: "CRIADO", depois: rows[0], campos: camposAuditados(migrados) });
@@ -116,15 +133,17 @@ export async function criarEntrada(db, ctx, { type, title, content, tags, date, 
  * vira inserção, edição e exclusão de linhas em `comentarios`, no mesmo tx; o resto do PATCH segue
  * valendo na mesma request.
  */
-export async function atualizarEntrada(db, ctx, id, campos = {}) {
+export async function atualizarEntrada(db, ctx, id, pedido = {}) {
   const migrados = comentariosMigrados(ctx);
-  const comArrayLegado = migrados && campos.threads !== undefined;
+  const comArrayLegado = migrados && pedido.threads !== undefined;
 
   const saida = await tx(db, async (c) => {
     const { rows: [antes] } = await c.query(
       "SELECT * FROM entries WHERE id = $1 AND deleted_at IS NULL FOR UPDATE", [id]
     );
     if (!antes) return { resultado: recusa("NAO_ENCONTRADO") };
+    if (!avisoValido(pedido, pedido.type ?? antes.type)) return { resultado: recusa("AVISO_INVALIDO") };
+    const campos = comAvisoSeRepete(pedido, antes.avisar_min);
 
     // O plano sai ANTES de qualquer escrita: array ilegível vira 400 sem nada gravado.
     let plano = null;
@@ -143,6 +162,9 @@ export async function atualizarEntrada(db, ctx, id, campos = {}) {
         sets.push(`${f} = $${params.length}`);
       }
     });
+    // Data ou repetição NOVA: o dia original passa a ser o que ele acabou de dizer. (A tela manda a data
+    // em todo salvamento; igual à que estava, não é notícia.)
+    if (["date", "repetir"].some((f) => campos[f] !== undefined && campos[f] !== antes[f])) sets.push("repetir_dia = NULL");
     params.push(id);
     const { rows: [depois] } = await c.query(
       `UPDATE entries SET ${sets.join(", ")} WHERE id = $${params.length} RETURNING *`,
@@ -191,4 +213,32 @@ export async function buscarEntradas(db, _ctx, { texto, tipos, de, ate, fixadas,
     params
   );
   return rows.map(entradaDoAgente);
+}
+
+// ─── Fase 2 · avisos (quem decide quando é servicos/avisos.js) ───
+
+const SQL_COM_AVISO = `SELECT * FROM entries WHERE deleted_at IS NULL AND avisar_min IS NOT NULL
+  AND type = ANY($1) AND date ~ '^\\d{4}-\\d{2}-\\d{2}$'`;
+
+/** As candidatas a tocar: as do intervalo, e toda repetição que ficou para trás (servidor fora do ar). */
+export async function entradasComAviso(db, { de, ate }) {
+  const { rows } = await db.query(
+    `${SQL_COM_AVISO} AND date <= $2 AND (date >= $3 OR repetir <> $4) ORDER BY date`,
+    [[...TIPOS_AGENDADOS], ate, de, REPETE_NUNCA]
+  );
+  return rows;
+}
+
+/** A linha travada, ou null: excluída, sem aviso, ou na mão de outro processo (que está cuidando dela). */
+export async function travarEntradaComAviso(c, id) {
+  const { rows } = await c.query(`${SQL_COM_AVISO} AND id = $2 FOR UPDATE SKIP LOCKED`, [[...TIPOS_AGENDADOS], id]);
+  return rows[0] ?? null;
+}
+
+/** Anda a data de uma repetição que acabou de tocar. Origem `sistema`: não foi o Carlos nem o agente. */
+export async function avancarRepeticao(c, antes, { date, dia }) {
+  const { rows: [depois] } = await c.query(
+    "UPDATE entries SET date = $2, repetir_dia = $3, updated_at = NOW() WHERE id = $1 RETURNING *", [antes.id, date, dia]
+  );
+  await registrar(c, { origem: "sistema" }, { entidade_tipo: "ENTRADA", entidade_id: antes.id, acao: "ATUALIZADO", antes, depois, campos: ["date"] });
 }

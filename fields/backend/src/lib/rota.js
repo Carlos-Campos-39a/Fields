@@ -31,6 +31,7 @@ const RESPOSTA_LEGADA = {
   TEXTO_OBRIGATORIO: [400, { error: "texto_obrigatorio" }],
   TEXTO_LONGO_DEMAIS: [400, { error: "texto_longo_demais" }],
   TIPO_INVALIDO: [400, { error: "tipo_invalido" }],
+  AVISO_INVALIDO: [400, { error: "aviso_invalido" }],
 };
 
 /** Responde um Resultado de serviço: sucesso → status + montar(valor); recusa → corpo legado. */

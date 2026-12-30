@@ -27,6 +27,7 @@ export const ENUMS_RESERVA = Object.freeze({
   holder: Object.freeze(["Nós", "Eles", ""]),
   alvo_comentario: Object.freeze(["ENTRADA", "TAREFA", "REUNIAO"]),
   status_memoria: Object.freeze(["ATIVA", "ARQUIVADA"]),
+  repeticao: Object.freeze(["NUNCA", "DIARIA", "DIAS_UTEIS", "SEMANAL", "MENSAL", "ANUAL"]),
 });
 
 // Os valores com SEMÂNTICA no código (dominio/enums.js: STATUS_CONCLUIDO, COLUNA_FEITO). A
