@@ -179,6 +179,51 @@ function configDoWhatsapp(env, problemas) {
   });
 }
 
+// ─── Pat · o bot de restaurantes e festas ───
+
+export const PADROES_PAT = Object.freeze({ PAT_EFFORT: "low", PAT_LIMITE_DIARIO: 60 });
+
+/**
+ * A Pat, com liga/desliga e segredo próprios: desligá-la não toca no assistente do Fields, nem o
+ * contrário. Usa a mesma ANTHROPIC_API_KEY e, sem PAT_MODELO, o mesmo modelo.
+ *
+ * PAT_LIMITE_DIARIO é o teto de mensagens por pessoa em 24 h: ela fala com o público, e cada mensagem
+ * custa um turno do modelo. PAT_URL_PUBLICA é o endereço do front (para o link pessoal do cliente);
+ * sem ela a Pat diz que o link não está disponível.
+ */
+function configDaPat(env, problemas, agente) {
+  const habilitado = flagLigada(env.PAT_HABILITADO);
+  const segredo = env.PAT_LESCHATS_SEGREDO ? String(env.PAT_LESCHATS_SEGREDO) : null;
+  if (habilitado) {
+    if (!segredo) problemas.faltando.push("PAT_LESCHATS_SEGREDO");
+    else if (/\s/.test(segredo)) problemas.invalidas.push("PAT_LESCHATS_SEGREDO (tem espaço ou quebra de linha: cole sem eles, nos dois lados)");
+    else if (segredo.length < 32) problemas.curtas.push("PAT_LESCHATS_SEGREDO");
+    if (!agente.modeloFalso && !agente.apiKey && !problemas.faltando.includes("ANTHROPIC_API_KEY")) {
+      problemas.faltando.push("ANTHROPIC_API_KEY");
+    }
+  }
+  const effort = String(env.PAT_EFFORT ?? "").trim() || PADROES_PAT.PAT_EFFORT;
+  if (!EFFORTS.includes(effort)) problemas.invalidas.push(`PAT_EFFORT (use ${EFFORTS.join(", ")})`);
+  const limiteDiario = Number(String(env.PAT_LIMITE_DIARIO ?? "").trim() || PADROES_PAT.PAT_LIMITE_DIARIO);
+  if (!Number.isInteger(limiteDiario) || limiteDiario <= 0) problemas.invalidas.push("PAT_LIMITE_DIARIO (inteiro maior que zero)");
+  const urlPublica = String(env.PAT_URL_PUBLICA ?? "").trim().replace(/\/+$/, "") || null;
+  if (urlPublica && !/^https?:\/\/[^\s/]+$/.test(urlPublica)) {
+    problemas.invalidas.push("PAT_URL_PUBLICA (só o endereço do front: https://exemplo.com)");
+  }
+  return Object.freeze({
+    habilitado,
+    segredo: habilitado || segredoUtilizavel(segredo) ? segredo : null,
+    modeloFalso: agente.modeloFalso,
+    apiKey: agente.apiKey,
+    modelo: String(env.PAT_MODELO ?? "").trim() || agente.modelo,
+    effort,
+    orcamentoMs: 100_000,
+    maxChamadas: 6,
+    limiteDiario,
+    urlPublica,
+  });
+}
+
 export function carregarConfig(env = process.env) {
   const problemas = { faltando: [], curtas: [], invalidas: [] };
   for (const nome of OBRIGATORIAS) if (!env[nome]) problemas.faltando.push(nome);
@@ -188,6 +233,7 @@ export function carregarConfig(env = process.env) {
   }
   const agente = configDoAgente(env, problemas);
   const whatsapp = configDoWhatsapp(env, problemas);
+  const pat = configDaPat(env, problemas, agente);
   if (whatsapp.habilitado && agente.orcamentoMs.whatsapp > ORCAMENTO_WHATSAPP_MAX_S * 1000) {
     problemas.invalidas.push(
       `AGENTE_ORCAMENTO_WHATSAPP_S (no máximo ${ORCAMENTO_WHATSAPP_MAX_S} com WHATSAPP_HABILITADO: ` +
@@ -209,5 +255,6 @@ export function carregarConfig(env = process.env) {
     apiToken: env.FIELDS_API_TOKEN,
     agente,
     whatsapp,
+    pat,
   });
 }

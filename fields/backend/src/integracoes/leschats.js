@@ -158,7 +158,7 @@ const ENVELOPE = z.object({
   bot_id: id,
   channel_id: id,
   conversation_id: id,
-  contact: z.object({ wa_id: z.string().trim().min(1).max(32) }),
+  contact: z.object({ wa_id: z.string().trim().min(1).max(32), name: textoOpcional, profile_name: textoOpcional }),
   window: z.object({ open: flag, requires_template: flag }).nullable().optional().catch(null),
   message: z.object({
     type: z.string().trim().min(1).max(32),
@@ -220,7 +220,7 @@ function rajadaDoHistorico(history, eventId) {
  * O envelope bruto (o objeto do JSON.parse) → {ok:true, envelope} | {ok:false, motivo, campos}.
  * `campos` são só os NOMES dos campos que falharam (vão ao log; os valores, não).
  *
- * envelope = {eventId, attempt, botId, channelId, conversationId, waId, janelaAberta, tipo, texto,
+ * envelope = {eventId, attempt, botId, channelId, conversationId, waId, nome, janelaAberta, tipo, texto,
  *             legenda, transcricao, transcricaoFalhou, criadoEm, enviadoEm, anteriores}
  *
  * A janela: fechada quando `open` é false OU `requires_template` é true — nos dois casos um texto
@@ -246,6 +246,7 @@ export function normalizarEnvelope(bruto) {
       channelId: e.channel_id ?? null,
       conversationId: e.conversation_id ?? null,
       waId: e.contact.wa_id,
+      nome: textoOuNulo(e.contact.name) ?? textoOuNulo(e.contact.profile_name),
       janelaAberta: !(e.window?.open === false || e.window?.requires_template === true),
       tipo: m.type.toUpperCase(),
       texto: textoOuNulo(m.text),

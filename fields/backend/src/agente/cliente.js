@@ -47,6 +47,11 @@ function systemDoCanal(canal) {
  * chamada — system e tools idênticos, e cada `messages` prefixo do seguinte.
  */
 export function montarRequisicao({ canal, modelo, effort, messages }) {
+  return corpoDaRequisicao({ system: systemDoCanal(canal), tools: ferramentasClaude(), modelo, effort, messages });
+}
+
+/** A forma da requisição, para qualquer agente: a Pat (pat/agente.js) traz o prompt e as ferramentas dela. */
+export function corpoDaRequisicao({ system, tools, modelo, effort, messages }) {
   return {
     model: modelo,
     max_tokens: MAX_TOKENS,
@@ -54,8 +59,8 @@ export function montarRequisicao({ canal, modelo, effort, messages }) {
     fallbacks: "default",
     thinking: { type: "adaptive", block_binding: { prefix_mismatch_behavior: "drop_block" } },
     output_config: { effort },
-    system: [{ type: "text", text: systemDoCanal(canal), cache_control: { type: "ephemeral" } }],
-    tools: ferramentasClaude(),
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    tools,
     tool_choice: { type: "auto" },
     cache_control: { type: "ephemeral" },
     messages,
