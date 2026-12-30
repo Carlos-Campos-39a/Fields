@@ -1,0 +1,59 @@
+.dialogo {
+  width: min(680px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-popover);
+}
+.dialogo::backdrop { background: var(--overlay, rgba(0, 0, 0, 0.4)); }
+.form h2 { padding: var(--sp-5) var(--sp-5) 0; font: 600 var(--fs-lg) / var(--lh-tight) var(--font-serif); }
+.campos { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); padding: var(--sp-5); }
+.campo { display: flex; flex-direction: column; gap: 6px; min-width: 0; border: 0; }
+.largo { grid-column: 1 / -1; }
+.campo label, .campo legend { font-size: var(--fs-sm); font-weight: var(--fw-medium); color: var(--text-2); }
+.campo input, .campo select, .campo textarea {
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-size: var(--fs-md);
+}
+.campo textarea { resize: vertical; line-height: var(--lh-base); }
+.campo [aria-invalid] { border-color: var(--danger); box-shadow: 0 0 0 1px var(--danger); }
+.campo small { color: var(--text-3); font-size: var(--fs-xs); line-height: var(--lh-base); }
+.sim { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); }
+.sim input { width: 18px; height: 18px; accent-color: var(--accent-ink); }
+.marcas { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: 6px; }
+.marcas input { position: absolute; width: 1px; min-height: 0; height: 1px; padding: 0; opacity: 0; }
+.marcas label { position: relative; }
+.marcas span {
+  display: block;
+  padding: 7px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--text-2);
+  cursor: pointer;
+}
+.marcas input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--on-fill); }
+.marcas input:focus-visible + span { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.form footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-5);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.form footer p { flex: 1; color: var(--danger); font-size: var(--fs-sm); }
+@media (max-width: 560px) {
+  .campos { grid-template-columns: 1fr; padding: var(--sp-4); }
+  .form h2 { padding: var(--sp-4) var(--sp-4) 0; }
+}

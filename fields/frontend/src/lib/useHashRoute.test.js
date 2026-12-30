@@ -15,6 +15,9 @@ describe("parseHash", () => {
     ["#/projetos", { view: "projetos", id: null }],
     ["#/kanban", { view: "kanban", id: null }],
     ["#/agenda", { view: "agenda", id: null }],
+    ["#/pat", { view: "pat", id: null }],
+    ["#/pat/catalogo", { view: "pat", id: "catalogo" }],
+    ["#/pat/catalogo/abc-1", { view: "pat", id: "catalogo/abc-1" }],
     ["#/AGENDA", { view: "agenda", id: null }],
     ["#/agenda?semana=2026-10-05", { view: "agenda", id: null }],
     ["#notas", { view: "notas", id: null }],
@@ -28,6 +31,7 @@ describe("parseHash", () => {
 
   it("segmento a mais ou id ilegível: a vista vale, o resto é recusado", () => {
     expect(parseHash("#/projetos/abc")).toMatchObject({ view: "projetos", id: null, desconhecida: true });
+    expect(parseHash("#/pat/a/b/c")).toMatchObject({ view: "pat", id: null, desconhecida: true });
     expect(parseHash("#/notas/a/b")).toMatchObject({ view: "notas", id: null, desconhecida: true });
     expect(parseHash("#/notas/%E0%A4%A")).toMatchObject({ view: "notas", id: null, desconhecida: true });
   });
@@ -49,7 +53,12 @@ describe("formatHash", () => {
     expect(parseHash(hash)).toEqual({ view: "notas", id: "a/b c" });
   });
 
-  it("só notas leva id; vista desconhecida vira a home", () => {
+  it("a Pat leva seção e id", () => {
+    expect(formatHash({ view: "pat", id: "pessoas/a b" })).toBe("#/pat/pessoas/a%20b");
+    expect(parseHash("#/pat/pessoas/a%20b")).toEqual({ view: "pat", id: "pessoas/a b" });
+  });
+
+  it("só notas e pat levam id; vista desconhecida vira a home", () => {
     expect(formatHash({ view: "kanban", id: "x" })).toBe("#/kanban");
     expect(formatHash({ view: "inexistente" })).toBe("#/");
     expect(formatHash()).toBe("#/");

@@ -16,6 +16,7 @@ import { KanbanView } from "./kanban/KanbanView.jsx";
 import { MobileNav } from "./layout/MobileNav.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 import { TopBar } from "./layout/TopBar.jsx";
+import { PatShell } from "./pat/PatShell.jsx";
 import { ProjectsView } from "./projects/ProjectsView.jsx";
 import styles from "./App.module.css";
 
@@ -27,6 +28,7 @@ import styles from "./App.module.css";
  *   desktop  barra lateral + painel (topo, conteúdo da rota, caixa de captura em #/notas)
  *   celular  UMA coisa por vez + a MobileNav embaixo: #/notas é a lista (a barra lateral em
  *            largura cheia), #/notas/:id e as outras vistas são o painel. Toda vista é alcançável.
+ *   #/pat    a Pat: outra marca, com a própria casca; daqui só a rota e a guarda de saída.
  *   #/       a home (o chat com o assistente) ocupa a tela toda (sem barra lateral), nos dois.
  *
  * Toda troca de rota passa pela guarda de saída (useHashRoute): com uma edição não salva aberta,
@@ -132,7 +134,8 @@ export default function App() {
   const idx = id ? entries.findIndex((e) => e.id === id) : -1;
   const entradaDaLista = idx >= 0 ? entries[idx] : null;
 
-  const mostrarSidebar = view !== "home" && (!ehMobile || (view === "notas" && !id));
+  const naPat = view === "pat";
+  const mostrarSidebar = view !== "home" && !naPat && (!ehMobile || (view === "notas" && !id));
   const mostrarPainel = view === "home" || !ehMobile || view !== "notas" || Boolean(id);
   const mostrarCaptura = view === "notas" && (!ehMobile || Boolean(id));
 
@@ -168,6 +171,8 @@ export default function App() {
     conteudo = <KanbanView />;
   } else if (view === "agenda") {
     conteudo = <AgendaView />;
+  } else if (naPat) {
+    conteudo = <PatShell rota={rota} navegar={navegar} />;
   }
 
   return (
@@ -189,7 +194,7 @@ export default function App() {
 
         {mostrarPainel && (
           <main className={styles.painel}>
-            {view !== "home" && (
+            {view !== "home" && !naPat && (
               <TopBar
                 ehMobile={ehMobile}
                 rota={rota}
@@ -207,7 +212,7 @@ export default function App() {
         )}
       </div>
 
-      {ehMobile && <MobileNav rota={rota} navegar={navegar} />}
+      {ehMobile && !naPat && <MobileNav rota={rota} navegar={navegar} />}
 
       {/* O mesmo texto do Cancelar do EditForm: é a mesma perda, por outra porta. */}
       <ConfirmDialog

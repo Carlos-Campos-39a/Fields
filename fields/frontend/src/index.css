@@ -2,3 +2,4 @@
    .module.css de cada um (src/ui/ e as pastas das telas). */
 @import "./theme/tokens.css";
 @import "./theme/base.css";
+@import "./pat/pat.tokens.css";

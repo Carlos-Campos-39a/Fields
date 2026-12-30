@@ -115,7 +115,7 @@ function clienteAnthropic({ apiKey, modelo, fetch }) {
 // A config o recusa com NODE_ENV=production (config.js).
 
 export const MODELO_FALSO = "modelo-falso";
-const OP = /^\/op\s+([A-Za-z][A-Za-z0-9]*)\s*([\s\S]*)$/;
+const OP = /^\/op\s+([A-Za-z][A-Za-z0-9_]*)\s*([\s\S]*)$/;
 
 function textoDoUsuario(mensagem) {
   const blocos = Array.isArray(mensagem?.content) ? mensagem.content : [{ type: "text", text: String(mensagem?.content ?? "") }];

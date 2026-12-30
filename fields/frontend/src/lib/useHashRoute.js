@@ -9,16 +9,17 @@ import { avisar } from "./log.js";
 //   #/notas/:id     uma entrada aberta
 //   #/cards         as entradas em cartões
 //   #/projetos      #/kanban      #/agenda
+//   #/pat/<seção>/<id>   a Pat (pat/PatShell.jsx): o id da rota é "seção" ou "seção/id"
 //
 // No monólito a "rota" eram quatro booleanos (showHome, activeView, showCards, activeEntry) que
 // se contradiziam: abrir uma nota com Projetos ativo não mostrava a nota (openEntry não mexia na
 // view), e o F5 sempre voltava à home. Aqui a rota é a única verdade, e o voltar do navegador anda.
 
-export const VIEWS = Object.freeze(["home", "notas", "cards", "projetos", "kanban", "agenda"]);
+export const VIEWS = Object.freeze(["home", "notas", "cards", "projetos", "kanban", "agenda", "pat"]);
 
-// view → segmento da URL. Só "notas" aceita id.
+// view → segmento da URL. Só "notas" e "pat" aceitam id.
 const SEGMENTO = Object.freeze({
-  home: "", notas: "notas", cards: "cards", projetos: "projetos", kanban: "kanban", agenda: "agenda",
+  home: "", notas: "notas", cards: "cards", projetos: "projetos", kanban: "kanban", agenda: "agenda", pat: "pat",
 });
 const VIEW_DO_SEGMENTO = Object.freeze(
   Object.fromEntries(Object.entries(SEGMENTO).filter(([, s]) => s).map(([v, s]) => [s, v])),
@@ -53,6 +54,10 @@ export function parseHash(hash) {
     const decodificado = decodificar(id);
     if (decodificado) return { view, id: decodificado };
   }
+  if (view === "pat" && resto.length <= 1) {
+    const partes = [id, ...resto].map(decodificar);
+    if (partes.every(Boolean)) return { view, id: partes.join("/") };
+  }
   // Segmento a mais (#/projetos/x) ou id ilegível: a view vale, o resto é recusado.
   return { view, id: null, desconhecida: true, segmento };
 }
@@ -62,6 +67,7 @@ export function formatHash({ view, id = null } = {}) {
   const segmento = SEGMENTO[view];
   if (segmento === undefined || segmento === "") return "#/";
   if (view === "notas" && id) return `#/notas/${encodeURIComponent(id)}`;
+  if (view === "pat" && id) return `#/pat/${String(id).split("/").map(encodeURIComponent).join("/")}`;
   return `#/${segmento}`;
 }
 
