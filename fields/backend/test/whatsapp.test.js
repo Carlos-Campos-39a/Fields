@@ -25,7 +25,7 @@ import {
   NOTA_DESLIGADO, NOTA_EM_VOO, NOTA_ENVELOPE_INVALIDO, TEXTO_AGENTE_DESLIGADO, TEXTO_ANEXO_SEM_LEGENDA,
   TEXTO_AUDIO_SEM_TRANSCRICAO, TEXTO_SEM_TEXTO,
 } from "../src/rotas/whatsapp.js";
-import { ferramenta, modeloFalso, texto } from "./fakes/modeloFalso.js";
+import { erro400, ferramenta, modeloFalso, texto } from "./fakes/modeloFalso.js";
 import { executorFalso, lojaEmMemoria } from "./fakes/lojaEmMemoria.js";
 import { eventosEmMemoria } from "./fakes/eventosEmMemoria.js";
 
@@ -83,10 +83,10 @@ function dbIntocado() {
 
 async function subir({
   config = LIGADO, roteiro = [], respostas = {}, desfazer, eventos = eventosEmMemoria(), loja = lojaEmMemoria(),
-  esperaMaxMs = 2_000, intervaloMs = 10,
+  esperaMaxMs = 2_000, intervaloMs = 10, enviarArquivo, buscar,
 } = {}) {
   const db = dbIntocado();
-  const cliente = modeloFalso(roteiro);
+  const cliente = Object.assign(modeloFalso(roteiro), enviarArquivo && { enviarArquivo });
   const ex = executorFalso(loja, respostas);
   const desfeitos = [];
   const motor = {
@@ -96,7 +96,7 @@ async function subir({
       return desfazer ? desfazer(ctx, alvo) : { ok: false, motivo: "NADA_A_DESFAZER" };
     },
   };
-  const app = criarApp({ config, db, estado: { comentariosMigrados: true }, motor, whatsapp: { eventos, esperaMaxMs, intervaloMs } });
+  const app = criarApp({ config, db, estado: { comentariosMigrados: true }, motor, whatsapp: { eventos, esperaMaxMs, intervaloMs, fetch: buscar } });
   const servidor = await new Promise((ok) => { const s = app.listen(0, "127.0.0.1", () => ok(s)); });
   const base = `http://127.0.0.1:${servidor.address().port}`;
 
@@ -788,5 +788,84 @@ test("a rota do webhook é a única pública em /api/agente: o chat e o desfazer
     }
     const get = await fetch(`${s.base}/api/agente/whatsapp`);
     assert.equal(get.status, 401, "GET não é a rota pública");
+  } finally { await s.fechar(); }
+});
+
+// ─── Fotos e PDFs ───
+
+const LINK = "https://midia.exemplo.com/a.jpg?X-Amz-Signature=segredo";
+const foto = (eventId, mudar = {}) => envelope({
+  eventId, mudar: (o) => Object.assign(o.message, { type: "IMAGE", text: null, caption: null, media_mime: "image/jpeg", media_url: LINK, ...mudar }),
+});
+
+test("foto sem legenda → o modelo vê o arquivo; o histórico guarda só o file_id; nem link nem conteúdo no log", async () => {
+  const envios = [];
+  const s = await subir({
+    roteiro: [{ content: [texto("É uma nota fiscal. O que faço com ela?")] }],
+    enviarArquivo: async (a) => { envios.push(a); return "file_1"; },
+    buscar: async () => new Response("bytes-da-foto"),
+  });
+  try {
+    const r = await s.enviar(foto("wamid.foto1"));
+    assert.deepEqual(r.json, { text: "É uma nota fiscal. O que faço com ela?" });
+    assert.deepEqual([envios[0].mime, String(envios[0].conteudo)], ["image/jpeg", "bytes-da-foto"]);
+    assert.deepEqual(s.cliente.chamadas[0].corpo.messages[0].content.slice(1), [
+      { type: "text", text: "[arquivo 1: imagem]" },
+      { type: "image", source: { type: "file", file_id: "file_1" } },
+      { type: "text", text: "[arquivo 1: imagem]" },
+    ]);
+    assert.equal([...s.loja.turnos.values()][0].entrada, "[imagem sem legenda]");
+    assert.ok(!/segredo|bytes-da-foto/.test(JSON.stringify(logs)));
+  } finally { await s.fechar(); }
+});
+
+test("foto na rajada + 'anota isso' → um turno só, com a foto; vídeo não é baixado", async () => {
+  const baixados = [];
+  const s = await subir({
+    roteiro: [{ content: [texto("Anotei.")] }],
+    enviarArquivo: async () => "file_9",
+    buscar: async (u) => { baixados.push(u); return new Response("x"); },
+  });
+  try {
+    await s.enviar(envelope({ base: RAJADA, eventId: "wamid.depois-da-foto", mudar: (o) => {
+      Object.assign(o.history.at(-2), { type: "VIDEO", text: null, media_mime: "video/mp4", media_url: LINK });
+      Object.assign(o.history.at(-1), { type: "DOCUMENT", text: null, caption: "o boleto", media_mime: "application/pdf", media_url: LINK });
+    } }));
+    const c = s.cliente.chamadas[0].corpo.messages[0].content;
+    assert.equal(baixados.length, 1);
+    assert.deepEqual(c[2], { type: "document", source: { type: "file", file_id: "file_9" } });
+    assert.match(c[3].text, /\[vídeo sem legenda — você não vê o arquivo\][\s\S]*\[arquivo 1: documento\]\n<legenda_anexo tipo="documento">\no boleto/);
+  } finally { await s.fechar(); }
+});
+
+test("arquivo que não veio (link vencido, envio falho, grande demais) → texto fixo sem legenda; com legenda, o turno segue sem ele", async () => {
+  const casos = [
+    { buscar: async () => new Response("", { status: 403 }) },
+    { buscar: async () => { throw new TypeError("rede"); } },
+    { buscar: async () => new Response("x", { headers: { "content-length": "99999999" } }) },
+    { buscar: async () => new Response("x"), enviarArquivo: async () => { throw erro400(); } },
+  ];
+  for (const [i, caso] of casos.entries()) {
+    const s = await subir({ roteiro: [{ content: [texto("Ok.")] }], enviarArquivo: async () => "file_x", ...caso });
+    try {
+      assert.deepEqual((await s.enviar(foto(`wamid.f${i}`))).json, { text: TEXTO_ANEXO_SEM_LEGENDA });
+      assert.deepEqual((await s.enviar(foto(`wamid.g${i}`, { caption: "guarda" }))).json, { text: "Ok." });
+      assert.equal(s.cliente.chamadas[0].corpo.messages[0].content.length, 2, "contexto + legenda");
+    } finally { await s.fechar(); }
+  }
+});
+
+test("a API recusa o arquivo (400) → refaz sem ele, na mesma sessão, e o modelo sabe que não o viu", async () => {
+  const s = await subir({
+    roteiro: [{ content: [texto("Oi.")] }, erro400("Could not process image"), { content: [texto("Não consegui abrir a foto.")] }],
+    enviarArquivo: async () => "file_ruim", buscar: async () => new Response("x"),
+  });
+  try {
+    await s.enviar(comTexto("oi", "wamid.oi"));
+    assert.deepEqual((await s.enviar(foto("wamid.ruim"))).json, { text: "Não consegui abrir a foto." });
+    const { messages } = s.cliente.chamadas[2].corpo;
+    assert.equal(messages.length, 3, "a conversa anterior continua");
+    assert.equal(messages.at(-1).content.at(-1).text, "[imagem sem legenda — você não vê o arquivo]");
+    assert.ok(!JSON.stringify(messages).includes("file_ruim"));
   } finally { await s.fechar(); }
 });

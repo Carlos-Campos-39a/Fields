@@ -27,7 +27,7 @@
 // Prazo: o timeout de cada chamada é o que RESTA do turno, e um AbortSignal com o mesmo prazo corta
 // também a retentativa (o SDK refaz timeout e 5xx; com maxRetries 1, o relógio do turno é o teto).
 
-import Anthropic, { APIConnectionTimeoutError, APIError, APIUserAbortError } from "@anthropic-ai/sdk";
+import Anthropic, { APIConnectionTimeoutError, APIError, APIUserAbortError, toFile } from "@anthropic-ai/sdk";
 import { systemPrompt } from "./ontologia.js";
 import { ferramentasClaude } from "./catalogo.js";
 
@@ -102,6 +102,13 @@ function clienteAnthropic({ apiKey, modelo, fetch }) {
     async criar(corpo, { timeoutMs }) {
       const prazo = Math.max(1, Math.floor(timeoutMs));
       return sdk.beta.messages.create(corpo, { timeout: prazo, maxRetries: 1, signal: AbortSignal.timeout(prazo) });
+    },
+    /** Sobe um anexo (integracoes/midia.js) e devolve o file_id que vai no bloco da mensagem. */
+    async enviarArquivo({ conteudo, mime, nome, validadeS, signal }) {
+      const arquivo = await sdk.files.upload(
+        { file: await toFile(conteudo, nome, { type: mime }), expires_in_seconds: validadeS }, { signal }
+      );
+      return arquivo.id;
     },
   };
 }
