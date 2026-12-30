@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { Icon, Spinner } from "../ui/index.js";
 import { useOntologia } from "../lib/ontologia.js";
 import { ehDataISO } from "../lib/dates.js";
@@ -48,11 +49,25 @@ function EntryItem({ entry, active, onOpen }) {
   );
 }
 
+// A rolagem da lista sobrevive à saída: no celular abrir uma nota desmonta a lista, e o Voltar a
+// devolvia no topo. De módulo porque há uma lista por aba.
+let rolagemGuardada = 0;
+
 /** entries = a lista já filtrada (shell); ativaId = a entrada aberta na rota; onOpen(entry). */
 export function EntryList({ entries, carregando, ativaId, onOpen }) {
   const vazia = entries.length === 0;
+  const ref = useRef(null);
+  useLayoutEffect(() => {
+    if (ref.current) ref.current.scrollTop = rolagemGuardada;
+  }, []);
   return (
-    <div className={css.lista}>
+    <div
+      ref={ref}
+      className={css.lista}
+      onScroll={(e) => {
+        rolagemGuardada = e.currentTarget.scrollTop;
+      }}
+    >
       {carregando && vazia && (
         <div className={css.estado}>
           <Spinner size={16} label="Carregando entradas" />

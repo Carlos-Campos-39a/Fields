@@ -2,6 +2,8 @@
    fixo embaixo dele (no celular, logo acima da MobileNav). */
 
 .home {
+  position: relative;
+  isolation: isolate; /* o Ceu fica atrás de tudo DESTA tela */
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -17,32 +19,17 @@
   justify-content: space-between;
   gap: var(--sp-3);
   height: 56px;
-  padding: 0 var(--sp-4) 0 var(--sp-5);
+  padding: 0 var(--sp-4);
 }
 
-.marca {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--sp-2);
+.topo .voltar {
+  height: 36px;
+  padding: 0 var(--sp-3) 0 var(--sp-2);
+  color: var(--text-2);
 }
 
-/* Laranja como ícone (permitido); o nome em --text. */
-.logo {
-  color: var(--accent);
-}
-
-.nome {
-  font-family: var(--font-serif);
-  font-size: var(--fs-md);
-  font-weight: var(--fw-semibold);
-  letter-spacing: -0.01em;
-}
-
-.direita,
-.acoes {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-1);
+.nova {
+  margin-left: auto;
 }
 
 /* ── O fio ────────────────────────────────────────────────────────────────────────────── */
@@ -116,7 +103,6 @@
 .rodape {
   flex-shrink: 0;
   padding: var(--sp-2) var(--sp-5) var(--sp-4);
-  background: var(--bg);
 }
 
 .rodapeColuna {
@@ -124,14 +110,10 @@
   margin: 0 auto;
 }
 
-/* ── Celular: tema, workspace e Sair ficam na MobileNav ───────────────────────────────── */
+/* ── Celular ───────────────────────────────── */
 @media (max-width: 767.98px) {
   .topo {
-    padding: 0 var(--sp-2) 0 var(--sp-4);
-  }
-
-  .acoes {
-    display: none;
+    padding: 0 var(--sp-2);
   }
 
   .coluna {

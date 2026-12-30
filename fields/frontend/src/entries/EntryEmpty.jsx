@@ -1,7 +1,8 @@
 import { useId } from "react";
-import { Icon, Logo } from "../ui/index.js";
+import { Icon, Tecla } from "../ui/index.js";
 import { useOntologia } from "../lib/ontologia.js";
 import { DICAS_DE_PREFIXO } from "../lib/parseInput.js";
+import { Ceu } from "../theme/Ceu.jsx";
 import css from "./EntryEmpty.module.css";
 
 // O painel de #/notas sem entrada aberta (desktop). No celular, #/notas é a própria lista.
@@ -12,11 +13,11 @@ export function EntryEmpty() {
   const tituloId = useId();
   return (
     <section className={css.vazio} aria-labelledby={tituloId}>
-      <Logo size={32} className={css.logo} />
+      <Ceu />
       <h1 id={tituloId} className={css.titulo}>
-        Nenhuma entrada aberta
+        O que você quer guardar?
       </h1>
-      <p className={css.descricao}>Escolha uma na lista ou escreva na caixa abaixo. Um prefixo escolhe o tipo:</p>
+      <p className={css.descricao}>Escreva na caixa abaixo. A primeira palavra escolhe o tipo:</p>
       <ul className={css.dicas}>
         {DICAS_DE_PREFIXO.map(({ prefixo, tipo }) => (
           <li key={prefixo} className={css.dica}>
@@ -28,6 +29,9 @@ export function EntryEmpty() {
           </li>
         ))}
       </ul>
+      <p className={css.teclas}>
+        <Tecla>N</Tecla> nova nota <Tecla>/</Tecla> buscar <Tecla>?</Tecla> atalhos
+      </p>
     </section>
   );
 }

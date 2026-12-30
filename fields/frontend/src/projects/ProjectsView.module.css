@@ -15,7 +15,7 @@
   --recuo-tarefa: calc(var(--recuo-frente) + 14px + var(--sp-1));
 
   min-height: 100%;
-  padding: var(--sp-6) var(--sp-6) var(--sp-7);
+  padding: var(--sp-2) var(--sp-5) var(--sp-7);
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-ui);

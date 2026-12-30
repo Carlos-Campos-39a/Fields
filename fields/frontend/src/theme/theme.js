@@ -5,12 +5,12 @@
 // este módulo assume dali em diante: troca de preferência, acompanhar o sistema quando ela é
 // "system" e sincronizar outras abas. Mude a regra nos três lugares juntos.
 //
-// Sem preferência salva, o tema é CLARO (decisão do plano: "claro por padrão, escuro como opção").
+// Sem preferência salva, o tema é ESCURO (a interface inspirada no espaço); o claro é opção.
 // O @media (prefers-color-scheme) de tokens.css é só a rede para quando o script não roda.
 
 export const CHAVE_TEMA = "fields.tema";
 export const PREFERENCIAS = ["light", "dark", "system"];
-export const PREFERENCIA_PADRAO = "light";
+export const PREFERENCIA_PADRAO = "dark";
 
 const CONSULTA_ESCURO = "(prefers-color-scheme: dark)";
 

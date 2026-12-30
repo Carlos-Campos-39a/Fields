@@ -1,6 +1,8 @@
 /* O painel vazio de #/notas (entries/EntryEmpty.jsx). Só tokens. */
 
 .vazio {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -13,12 +15,6 @@
   color: var(--text);
 }
 
-/* O monograma é ícone: o laranja puro é permitido (não é texto). */
-.logo {
-  margin-bottom: var(--sp-2);
-  color: var(--accent);
-}
-
 .titulo {
   font-family: var(--font-serif);
   font-size: var(--fs-lg);
@@ -28,6 +24,7 @@
 
 .descricao {
   max-width: 360px;
+  text-wrap: balance;
   font-size: var(--fs-sm);
   line-height: var(--lh-base);
   color: var(--text-2);
@@ -66,4 +63,23 @@
   align-items: center;
   gap: var(--sp-1);
   color: var(--text-3);
+}
+
+.teclas {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-top: var(--sp-4);
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
+
+.teclas kbd:not(:first-child) {
+  margin-left: var(--sp-3);
+}
+
+@media (pointer: coarse) {
+  .teclas {
+    display: none;
+  }
 }

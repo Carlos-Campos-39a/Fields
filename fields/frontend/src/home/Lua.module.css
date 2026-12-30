@@ -1,0 +1,28 @@
+/* A Lua do dia (home/Lua.jsx). Só desenho. */
+.lua {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto var(--sp-4);
+}
+
+.sombra {
+  fill: var(--lua-sombra);
+}
+
+.luz {
+  fill: var(--lua);
+}
+
+.cratera {
+  fill: var(--lua-sombra);
+  opacity: 0.22;
+}
+
+@media (max-width: 767.98px) {
+  .lua {
+    width: 56px;
+    height: 56px;
+    margin-bottom: var(--sp-3);
+  }
+}

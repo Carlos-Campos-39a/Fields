@@ -5,7 +5,7 @@
   flex-shrink: 0;
   justify-content: space-around;
   padding: var(--sp-1) var(--sp-1) calc(var(--sp-1) + env(safe-area-inset-bottom, 0px));
-  background: var(--surface);
+  background: var(--bg);
   border-top: 1px solid var(--border);
 }
 

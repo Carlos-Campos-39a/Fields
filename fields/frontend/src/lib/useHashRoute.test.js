@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatHash, mesmaRota, parseHash, saidaSegurada, segurarSaida, VIEWS } from "./useHashRoute.js";
+import { formatHash, mesmaRota, parseHash, posicaoNoHistorico, rotaAcima, saidaSegurada, segurarSaida, VIEWS } from "./useHashRoute.js";
 
 describe("parseHash", () => {
   it.each(["", "#", "#/", "#//", undefined, null])("%j → home", (hash) => {
@@ -85,5 +85,24 @@ describe("segurarSaida", () => {
     expect(saidaSegurada()).toBe(true);
     soltarB();
     expect(saidaSegurada()).toBe(false);
+  });
+});
+
+describe("voltar", () => {
+  it.each([
+    [{ fieldsIdx: 0 }, 0],
+    [{ fieldsIdx: 3 }, 3],
+    [{ fieldsIdx: -1 }, null],
+    [{ fieldsIdx: "2" }, null],
+    [{ outro: 1 }, null],
+    [null, null], // entrada que um link acabou de criar
+  ])("posicaoNoHistorico(%j) → %s", (state, esperado) => {
+    expect(posicaoNoHistorico(state)).toBe(esperado);
+  });
+
+  it("sem tela anterior, sobe um nível: a nota vai à lista, o resto à home", () => {
+    expect(rotaAcima({ view: "notas", id: "a" })).toEqual({ view: "notas", id: null });
+    expect(rotaAcima({ view: "notas", id: null })).toEqual({ view: "home", id: null });
+    expect(rotaAcima({ view: "kanban", id: null })).toEqual({ view: "home", id: null });
   });
 });
