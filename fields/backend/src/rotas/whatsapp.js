@@ -303,6 +303,15 @@ export function rotasWhatsapp({ db, estado, config, motor = {}, depsMotor = cria
       }
     }
 
+    // Ele escreveu: o que esperava a janela de 24 h abrir volta à fila (sai no próximo ciclo).
+    if (e.janelaAberta && config.avisos?.habilitado) {
+      try {
+        await eventos.liberarAvisos();
+      } catch (err) {
+        log.erro("AVISO_ERRO", { etapa: "liberar", ...erroDe(err) });
+      }
+    }
+
     if (!e.janelaAberta) {
       const r = montarResposta({ janelaAberta: false, templateJanelaFechada: cfg.templateJanelaFechada });
       log.warn("LESCHATS_JANELA_FECHADA", { resposta: r.forma, conversation_id: e.conversationId ?? undefined });

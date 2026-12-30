@@ -2,10 +2,11 @@ import { v4 as uuidv4 } from "uuid";
 import { log } from "../lib/log.js";
 import { hojeISO, somarDias } from "../lib/datas.js";
 import {
-  ACOES_HISTORICO, ALVOS_COMENTARIO, CANAIS, ENTIDADES, EVENTO_EM_VOO, MEMORIA_ATIVA, ORIGENS, ROLES_MENSAGEM,
-  SESSAO_ATIVA, STATUS_EVENTO, STATUS_MEMORIA, STATUS_SESSAO,
+  ACOES_HISTORICO, ALVOS_COMENTARIO, AVISO_PENDENTE, CANAIS, ENTIDADES, EVENTO_EM_VOO, MEMORIA_ATIVA, ORIGENS, REPETE_NUNCA, REPETICOES, ROLES_MENSAGEM,
+  SESSAO_ATIVA, STATUS_AVISO, STATUS_EVENTO, STATUS_MEMORIA, STATUS_SESSAO,
 } from "../dominio/enums.js";
 import { MEMORIA_TEXTO_MAX } from "../dominio/limites.js";
+import { AVISAR_MIN_MAX } from "../dominio/avisos.js";
 import { aplicarMigracoes } from "./migracoes.js";
 import { recuperarOrfaosSemFalhar } from "../servicos/turnos.js";
 
@@ -261,6 +262,35 @@ export const DDL_A3 = `
     );
 `;
 
+// ─── Fase 2 · avisos no WhatsApp ───
+//
+// entries.avisar_min: null = sem aviso (toda linha que já existia, então nada antigo começa a tocar);
+// 0 = na hora; 30 = meia hora antes. repetir_dia: o dia original de uma repetição mensal ou anual.
+// avisos_envios: a fila de saída. `chave` = entrada + instante (ou o dia do resumo): é ela que garante
+// que o mesmo aviso não nasce duas vezes. Sem FK para entries: o envio é registro do que aconteceu.
+export const DDL_AVISOS = `
+    ALTER TABLE entries ADD COLUMN IF NOT EXISTS avisar_min INTEGER CONSTRAINT entries_avisar_min_check CHECK (avisar_min BETWEEN 0 AND ${AVISAR_MIN_MAX});
+    ALTER TABLE entries ADD COLUMN IF NOT EXISTS repetir TEXT NOT NULL DEFAULT '${REPETE_NUNCA}' CONSTRAINT entries_repetir_check CHECK (repetir IN (${listaSql(REPETICOES)}));
+    ALTER TABLE entries ADD COLUMN IF NOT EXISTS repetir_dia INTEGER;
+
+    CREATE TABLE IF NOT EXISTS avisos_envios (
+      chave             TEXT PRIMARY KEY,
+      entrada_id        TEXT,
+      para              TIMESTAMPTZ NOT NULL,
+      texto             TEXT,
+      status            TEXT        NOT NULL DEFAULT '${AVISO_PENDENTE}' CONSTRAINT avisos_envios_status_check CHECK (status IN (${listaSql(STATUS_AVISO)})),
+      motivo            TEXT,
+      tentativas        INTEGER     NOT NULL DEFAULT 0,
+      reenvios          INTEGER     NOT NULL DEFAULT 0,
+      proxima_tentativa TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      mensagem_id       TEXT,
+      criado_em         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      concluido_em      TIMESTAMPTZ,
+      conferido_em      TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS avisos_envios_status_idx ON avisos_envios (status, proxima_tentativa);
+`;
+
 /**
  * Schema → seed → migrações de dado. Devolve o `estado` que o app precisa saber do banco:
  * {comentariosMigrados} — false quando a migração comentarios_v1 falhou (MIGRACAO_FALHOU no log),
@@ -272,6 +302,7 @@ export async function initDB(db) {
   await db.query(DDL_A2);
   await db.query(DDL_A2B);
   await db.query(DDL_A3);
+  await db.query(DDL_AVISOS);
 
   // Seed if empty (conta também as excluídas: excluir tudo não ressemeia o banco)
   const { rows } = await db.query("SELECT COUNT(*) FROM entries");

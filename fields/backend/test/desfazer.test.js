@@ -31,7 +31,7 @@ test("INVERSOS só usa os três verbos (ou null), e a janela padrão é 60 minut
 });
 
 test("camposReversiveis: a lista explícita de cada editor (o desfazer só alcança o que o agente escreve)", () => {
-  assert.deepEqual(new Set(camposReversiveis("EditarEntrada")), new Set(["tipo", "titulo", "conteudo", "tags", "data", "hora", "fixada"]));
+  assert.deepEqual(new Set(camposReversiveis("EditarEntrada")), new Set(["tipo", "titulo", "conteudo", "tags", "data", "hora", "fixada", "avisar_min", "repetir"]));
   assert.deepEqual(new Set(camposReversiveis("EditarProjeto")), new Set(["nome", "status", "holder"]));
   assert.deepEqual(new Set(camposReversiveis("EditarFrente")), new Set(["nome"]));
   assert.deepEqual(new Set(camposReversiveis("EditarReuniao")), new Set(["titulo", "data", "inicio", "fim", "pauta", "must"]));

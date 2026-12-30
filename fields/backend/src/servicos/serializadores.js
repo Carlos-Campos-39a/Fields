@@ -31,6 +31,8 @@ export function toEntry(row, threads) {
     threads:   threads ?? row.threads ?? [],
     createdAt: row.created_at,
     updatedAt: row.updated_at,
+    // Só quando há aviso: a forma de sempre não muda para quem já lia este JSON.
+    ...(row.avisar_min == null ? {} : { avisar_min: row.avisar_min, repetir: row.repetir }),
   };
 }
 
@@ -59,6 +61,9 @@ export function tarefaDoAgente(r) {
   };
 }
 
+/** Os campos do aviso, só quando há um: em toda nota seriam dois campos vazios a mais para o modelo ler. */
+export const avisoDoAgente = (r) => (r.avisar_min == null ? {} : { avisar_min: r.avisar_min, repetir: r.repetir });
+
 /** Linha de entries → entrada do agente. O conteúdo vai como trecho: a lista é para escolher. */
 export function entradaDoAgente(r) {
   return {
@@ -66,6 +71,7 @@ export function entradaDoAgente(r) {
     data: vazioViraNull(r.date), hora: vazioViraNull(r.time),
     tags: r.tags ?? [], fixada: Boolean(r.pinned),
     trecho: trecho(r.content),
+    ...avisoDoAgente(r),
   };
 }
 
