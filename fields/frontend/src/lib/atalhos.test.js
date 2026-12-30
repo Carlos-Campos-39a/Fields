@@ -1,20 +1,46 @@
 import { describe, expect, it } from "vitest";
-import { ehAtalhoDoComposer, ehMac, rotuloDoAtalho } from "./atalhos.js";
+import { acaoDoTeclado, ehMac, listaDeAtalhos, rotuloDoAtalho } from "./atalhos.js";
+import { VIEWS } from "./useHashRoute.js";
 
-describe("ehAtalhoDoComposer", () => {
+describe("acaoDoTeclado", () => {
   it.each([
-    [{ key: "k", ctrlKey: true }, true],
-    [{ key: "k", metaKey: true }, true],
-    [{ key: "K", ctrlKey: true }, true], // Caps Lock
-    [{ key: "k" }, false],
-    [{ key: "k", ctrlKey: true, shiftKey: true }, false],
-    [{ key: "k", ctrlKey: true, altKey: true }, false],
-    [{ key: "j", ctrlKey: true }, false],
-    [{ key: "k", ctrlKey: true, repeat: true }, false], // tecla segurada não navega a cada repetição
-    [{ key: "k", ctrlKey: true, isComposing: true }, false], // IME
-    [null, false],
+    [{ key: "k", ctrlKey: true }, "paleta"],
+    [{ key: "K", metaKey: true }, "paleta"], // Caps Lock
+    [{ key: "k", ctrlKey: true, shiftKey: true }, null],
+    [{ key: "k", ctrlKey: true, altKey: true }, null],
+    [{ key: "k", ctrlKey: true, repeat: true }, null], // tecla segurada
+    [{ key: "k", ctrlKey: true, isComposing: true }, null], // IME
+    [{ key: "c", ctrlKey: true }, null], // copiar continua sendo copiar
+    [{ key: "1", metaKey: true }, null], // a aba 1 do navegador
+    [{ key: "/" }, "paleta"],
+    [{ key: "?", shiftKey: true }, "ajuda"],
+    [{ key: "n" }, "nova"],
+    [{ key: "N", shiftKey: true }, null],
+    [{ key: "v" }, "voltar"],
+    [{ key: "1" }, "home"],
+    [{ key: "5" }, "agenda"],
+    [{ key: "6" }, null],
+    [{ key: "constructor" }, null],
+    [{}, null],
+    [null, null],
   ])("%j → %s", (evento, esperado) => {
-    expect(ehAtalhoDoComposer(evento)).toBe(esperado);
+    expect(acaoDoTeclado(evento)).toBe(esperado);
+  });
+
+  it("escrevendo num campo, só o ⌘K vale", () => {
+    expect(acaoDoTeclado({ key: "n" }, { emCampo: true })).toBeNull();
+    expect(acaoDoTeclado({ key: "?", shiftKey: true }, { emCampo: true })).toBeNull();
+    expect(acaoDoTeclado({ key: "k", ctrlKey: true }, { emCampo: true })).toBe("paleta");
+  });
+
+  it("os números levam a vistas que existem", () => {
+    for (const n of "12345") expect(VIEWS).toContain(acaoDoTeclado({ key: n }));
+  });
+
+  it("toda tecla da ajuda faz alguma coisa, sem repetir", () => {
+    const teclas = listaDeAtalhos({}).flatMap((g) => g.itens).flatMap((i) => i.teclas).filter((t) => t !== "Ctrl+K");
+    for (const t of teclas) expect(acaoDoTeclado({ key: t }), t).not.toBeNull();
+    expect(new Set(teclas).size).toBe(teclas.length);
   });
 });
 

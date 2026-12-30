@@ -74,6 +74,25 @@ function lerRota() {
   return typeof window === "undefined" ? HOME : parseHash(window.location.hash);
 }
 
+// ─── Voltar ──────────────────────────────────────────────────────────
+// O navegador não conta se há para onde voltar DENTRO do app: history.length soma as páginas de
+// fora, e um voltar às cegas saía do Fields'. Cada entrada do histórico leva então a sua posição
+// em history.state ({fieldsIdx}); a primeira tela aberta nesta aba é a 0. O F5 preserva o state.
+
+/** A posição gravada num history.state, ou null (entrada nova, ainda sem número). Pura. */
+export function posicaoNoHistorico(state) {
+  const idx = state?.fieldsIdx;
+  return Number.isInteger(idx) && idx >= 0 ? idx : null;
+}
+
+/** Para onde o voltar vai quando não há tela anterior (link aberto direto): um nível acima. Pura. */
+export function rotaAcima(rota) {
+  if (rota?.view === "notas" && rota.id) return { view: "notas", id: null };
+  return HOME;
+}
+
+const comPosicao = (idx) => ({ fieldsIdx: idx });
+
 // ─── Saída segurada ──────────────────────────────────────────────────
 // Uma tela com alteração NÃO SALVA (o EditForm da entrada) registra uma guarda enquanto estiver
 // suja. Com guarda, trocar de rota não acontece na hora: o shell pergunta e só segue se o Carlos
@@ -119,7 +138,11 @@ export function useGuardaDeSaida(ativa) {
 }
 
 /**
- * { rota: {view, id}, navegar(destino, {substituir}), saidaPendente, confirmarSaida(), ficar() }.
+ * { rota: {view, id}, navegar(destino, {substituir}), voltar(), voltando, saidaPendente,
+ *   confirmarSaida(), ficar() }.
+ * `voltar()` anda para a tela anterior DO APP; sem uma, sobe um nível (rotaAcima). `voltando` diz
+ * se a rota atual chegou por voltar/avançar (a rolagem volta para onde estava) e `posicao` é a
+ * posição dela no histórico.
  * `destino` é {view, id} ou um hash pronto. `substituir` troca a entrada do histórico em vez de
  * empilhar (redirecionamento, item excluído).
  *
@@ -130,7 +153,13 @@ export function useHashRoute() {
   const [rota, setRota] = useState(lerRota);
   const rotaRef = useRef(rota);
   rotaRef.current = rota;
-  const [pendente, setPendente] = useState(null); // {hash, substituir}
+  const [pendente, setPendente] = useState(null); // {hash, substituir} ou {voltar: true}
+  const [passo, setPasso] = useState(() => ({
+    posicao: posicaoNoHistorico(typeof window === "undefined" ? null : window.history.state) ?? 0,
+    voltando: false,
+  }));
+  const passoRef = useRef(passo);
+  passoRef.current = passo;
   const pendenteRef = useRef(null);
   pendenteRef.current = pendente;
   // A próxima hashchange já foi confirmada pelo Carlos: passa mesmo com a guarda ainda montada (o
@@ -145,8 +174,31 @@ export function useHashRoute() {
     setPendente({ hash, substituir });
   }, []);
 
+  // A primeira tela ganha número; as outras, quando chegam (aoMudar).
   useEffect(() => {
-    const aoMudar = (e) => {
+    if (posicaoNoHistorico(window.history.state) === null) {
+      window.history.replaceState(comPosicao(passoRef.current.posicao), "");
+    }
+  }, []);
+
+  // Um passo para trás que cai na MESMA tela (a repetição que a guarda de saída deixa, abaixo) não
+  // dispara hashchange: o clique em Voltar parecia não fazer nada. Anda mais um.
+  useEffect(() => {
+    const aoAndar = () => {
+      const idx = posicaoNoHistorico(window.history.state);
+      if (idx === null || idx >= passoRef.current.posicao || !mesmaRota(lerRota(), rotaRef.current)) return;
+      const proximo = { posicao: idx, voltando: true };
+      passoRef.current = proximo;
+      setPasso(proximo);
+      if (idx > 0) window.history.back();
+      else liberada.current = false;
+    };
+    window.addEventListener("popstate", aoAndar);
+    return () => window.removeEventListener("popstate", aoAndar);
+  }, []);
+
+  useEffect(() => {
+    const aoMudar = () => {
       if (liberada.current) {
         liberada.current = false;
       } else if (saidaSegurada() && !mesmaRota(lerRota(), rotaRef.current)) {
@@ -155,10 +207,20 @@ export function useHashRoute() {
         // espera a confirmação. Custo aceito: o histórico fica com a tela atual repetida (link)
         // ou perde o passo anterior (voltar) — um passo de histórico vale menos que a edição.
         const destino = window.location.hash || "#/";
-        window.history.replaceState(null, "", formatHash(rotaRef.current));
+        const idx = posicaoNoHistorico(window.history.state) ?? passoRef.current.posicao + 1;
+        window.history.replaceState(comPosicao(idx), "", formatHash(rotaRef.current));
+        const parado = { posicao: idx, voltando: false };
+        passoRef.current = parado;
+        setPasso(parado);
         segurar(destino, false, "url");
         return;
       }
+      const conhecida = posicaoNoHistorico(window.history.state);
+      const posicao = conhecida ?? passoRef.current.posicao + 1;
+      if (conhecida === null) window.history.replaceState(comPosicao(posicao), "");
+      const proximo = { posicao, voltando: conhecida !== null };
+      passoRef.current = proximo;
+      setPasso(proximo);
       setRota(lerRota());
     };
     window.addEventListener("hashchange", aoMudar);
@@ -174,7 +236,7 @@ export function useHashRoute() {
       usada: rota.view,
     });
     const canonica = { view: rota.view, id: rota.id };
-    window.history.replaceState(null, "", formatHash(canonica));
+    window.history.replaceState(window.history.state, "", formatHash(canonica));
     setRota(canonica);
   }, [rota]);
 
@@ -184,7 +246,7 @@ export function useHashRoute() {
     if (hash === atual) return;
     if (substituir) {
       // replaceState não dispara hashchange: o estado acompanha à mão.
-      window.history.replaceState(null, "", hash);
+      window.history.replaceState(comPosicao(passoRef.current.posicao), "", hash);
       setRota(parseHash(hash));
     } else {
       liberada.current = saidaSegurada();
@@ -203,13 +265,33 @@ export function useHashRoute() {
     ir(hash, substituir);
   }, [ir, segurar]);
 
+  // Sem guarda (ou já confirmada): volta de fato.
+  const andarParaTras = useCallback(() => {
+    if (passoRef.current.posicao > 0) {
+      liberada.current = saidaSegurada();
+      window.history.back();
+    } else {
+      ir(formatHash(rotaAcima(rotaRef.current)), true);
+    }
+  }, [ir]);
+
+  const voltar = useCallback(() => {
+    if (saidaSegurada()) {
+      avisar("SAIDA_SEGURADA", "voltar com alteração não salva; pedindo confirmação", { origem: "voltar" });
+      setPendente({ voltar: true });
+      return;
+    }
+    andarParaTras();
+  }, [andarParaTras]);
+
   const confirmarSaida = useCallback(() => {
     const p = pendenteRef.current;
     setPendente(null);
-    if (p) ir(p.hash, p.substituir);
-  }, [ir]);
+    if (p?.voltar) andarParaTras();
+    else if (p) ir(p.hash, p.substituir);
+  }, [ir, andarParaTras]);
 
   const ficar = useCallback(() => setPendente(null), []);
 
-  return { rota, navegar, saidaPendente: pendente !== null, confirmarSaida, ficar };
+  return { rota, navegar, voltar, ...passo, saidaPendente: pendente !== null, confirmarSaida, ficar };
 }

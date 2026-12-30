@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api } from "./api.js";
+import { useSair } from "./auth/useSair.js";
 import { ConfirmDialog, useToast } from "./ui/index.js";
-import { ehAtalhoDoComposer } from "./lib/atalhos.js";
+import { acaoDoTeclado, ehCampo } from "./lib/atalhos.js";
 import { useOntologia } from "./lib/ontologia.js";
 import { useEhMobile } from "./lib/useEhMobile.js";
 import { useFalha } from "./lib/useFalha.js";
-import { useHashRoute } from "./lib/useHashRoute.js";
+import { formatHash, useHashRoute } from "./lib/useHashRoute.js";
 import { AgendaView } from "./agenda/AgendaView.jsx";
 import { CardsView } from "./entries/CardsView.jsx";
 import { EntryEmpty } from "./entries/EntryEmpty.jsx";
@@ -13,10 +14,15 @@ import { EntryPage } from "./entries/EntryPage.jsx";
 import { HomePage } from "./home/HomePage.jsx";
 import { InputBar } from "./home/InputBar.jsx";
 import { KanbanView } from "./kanban/KanbanView.jsx";
+import { Atalhos } from "./layout/Atalhos.jsx";
 import { MobileNav } from "./layout/MobileNav.jsx";
+import { Paleta } from "./layout/Paleta.jsx";
 import { Sidebar } from "./layout/Sidebar.jsx";
 import { TopBar } from "./layout/TopBar.jsx";
+import { Trilho } from "./layout/Trilho.jsx";
+import { VISTAS } from "./layout/vistas.js";
 import { ProjectsView } from "./projects/ProjectsView.jsx";
+import { useTema } from "./theme/useTema.js";
 import styles from "./App.module.css";
 
 /**
@@ -24,22 +30,24 @@ import styles from "./App.module.css";
  * busca (a barra lateral, os cartões e o anterior/próxima leem dela) — e escolhe a tela
  * pela rota (lib/useHashRoute.js). Cada tela mora na sua pasta e cuida do próprio estado.
  *
- *   desktop  barra lateral + painel (topo, conteúdo da rota, caixa de captura em #/notas)
- *   celular  UMA coisa por vez + a MobileNav embaixo: #/notas é a lista (a barra lateral em
- *            largura cheia), #/notas/:id e as outras vistas são o painel. Toda vista é alcançável.
- *   #/       a home (o chat com o assistente) ocupa a tela toda (sem barra lateral), nos dois.
+ *   desktop  o Trilho em todas as telas + (nas notas) a coluna da lista + o painel (topo, conteúdo da
+ *            rota, caixa de captura em #/notas)
+ *   celular  UMA coisa por vez + a MobileNav embaixo: #/notas é a lista (a coluna em largura cheia)
+ *            com a caixa de captura, #/notas/:id e as outras vistas são o painel.
  *
  * Toda troca de rota passa pela guarda de saída (useHashRoute): com uma edição não salva aberta,
  * o diálogo daqui pergunta antes — a lista, o topo e a barra inferior não precisam saber disso.
- * O ⌘K (Ctrl+K) de qualquer tela vai para a home e põe o foco no composer — pelo mesmo navegar,
- * então uma edição aberta pergunta antes também aqui.
+ * Os atalhos (lib/atalhos.js) e a busca (layout/Paleta.jsx) usam o mesmo navegar e o mesmo voltar,
+ * então uma edição aberta pergunta antes também ali.
  */
 export default function App() {
-  const { rota, navegar, saidaPendente, confirmarSaida, ficar } = useHashRoute();
+  const { rota, navegar, voltar, voltando, posicao, saidaPendente, confirmarSaida, ficar } = useHashRoute();
   const ehMobile = useEhMobile();
   const toast = useToast();
   const falha = useFalha();
   const { rotulo } = useOntologia();
+  const { sair } = useSair();
+  const { preferencia, setPreferencia } = useTema();
   const [entries, setEntries]       = useState([]);
   const [filtro, setFiltro]         = useState("all");
   const [busca, setBusca]           = useState("");
@@ -73,10 +81,35 @@ export default function App() {
     return () => clearTimeout(t);
   }, [filtro, busca, carregar]);
 
-  // Trocou de tela: o conteúdo começa do topo.
-  useEffect(() => {
-    if (conteudoRef.current) conteudoRef.current.scrollTop = 0;
-  }, [rota.view, rota.id]);
+  // Trocou de tela: o conteúdo começa do topo. Voltou: começa de onde estava. As vistas buscam os
+  // dados ao montar, então a altura pode demorar; tenta por um instante, até caber ou até a pessoa
+  // rolar por conta própria.
+  const rolagens = useRef(new Map());
+  const chaveDaTela = `${posicao} ${formatHash(rota)}`;
+  const chaveRef = useRef(chaveDaTela);
+  useLayoutEffect(() => {
+    chaveRef.current = chaveDaTela;
+    const el = conteudoRef.current;
+    const alvo = voltando ? (rolagens.current.get(chaveDaTela) ?? 0) : 0;
+    if (!el) return undefined;
+    el.scrollTop = alvo;
+    if (el.scrollTop >= alvo - 1) return undefined;
+    const fim = Date.now() + 1500;
+    let quadro;
+    const parar = () => cancelAnimationFrame(quadro);
+    const tentar = () => {
+      el.scrollTop = alvo;
+      if (el.scrollTop < alvo - 1 && Date.now() < fim) quadro = requestAnimationFrame(tentar);
+    };
+    quadro = requestAnimationFrame(tentar);
+    el.addEventListener("wheel", parar, { passive: true });
+    el.addEventListener("touchstart", parar, { passive: true });
+    return () => {
+      parar();
+      el.removeEventListener("wheel", parar);
+      el.removeEventListener("touchstart", parar);
+    };
+  }, [chaveDaTela, voltando]);
 
   // Saiu da home: a lista relê. O chat avisa o que o agente escreveu (onDadosMudaram), mas a escrita
   // que ele não viu terminar — ou a que veio pelo WhatsApp enquanto a home estava aberta — só
@@ -104,27 +137,29 @@ export default function App() {
 
   const abrirEntrada = useCallback((entry) => navegar({ view: "notas", id: entry.id }), [navegar]);
 
-  // ⌘K / Ctrl+K: de qualquer tela, o composer da home. O pedido de foco fica guardado até a home
-  // montar (ou, já nela, até o composer atender). Com um diálogo nativo aberto (o "Descartar as
-  // alterações?"), o atalho não faz nada: o diálogo é modal e a pergunta dele vem primeiro.
-  const [focoNoComposer, setFocoNoComposer] = useState(false);
-  const atenderFoco = useCallback(() => setFocoNoComposer(false), []);
-  useEffect(() => {
-    const aoTeclar = (e) => {
-      if (e.defaultPrevented || !ehAtalhoDoComposer(e)) return;
-      if (document.querySelector("dialog[open]")) return;
-      e.preventDefault(); // o Ctrl+K do navegador (busca na barra de endereço) não dispara junto
-      setFocoNoComposer(true);
-      navegar({ view: "home" });
-    };
-    window.addEventListener("keydown", aoTeclar);
-    return () => window.removeEventListener("keydown", aoTeclar);
-  }, [navegar]);
+  // Foco pedido numa caixa que talvez ainda não esteja montada (a rota troca primeiro): fica
+  // guardado até ela atender. {alvo: "composer" | "captura", texto?}
+  const [focoPedido, setFocoPedido] = useState(null);
+  const atenderFoco = useCallback(() => setFocoPedido(null), []);
+  const [janela, setJanela] = useState(null); // "paleta" | "ajuda"
+  const fecharJanela = useCallback(() => setJanela(null), []);
+  const abrirBusca = useCallback(() => setJanela("paleta"), []);
+  const abrirAjuda = useCallback(() => setJanela("ajuda"), []);
 
-  // "Continuar editando" no diálogo da saída: o ⌘K que levou até ele foi desistido junto — senão o
-  // foco pendente esperaria a próxima visita à home e roubaria o cursor lá.
+  const conversar = (texto) => {
+    setFocoPedido({ alvo: "composer", texto });
+    navegar({ view: "home" });
+  };
+  const novaNota = () => {
+    setFocoPedido({ alvo: "captura" });
+    // No desktop a caixa já está em toda tela de notas; no celular, só na da lista.
+    if (rota.view !== "notas" || (ehMobile && rota.id)) navegar({ view: "notas" });
+  };
+
+  // "Continuar editando" no diálogo da saída: o atalho que levou até ele foi desistido junto — senão
+  // o foco pendente esperaria a próxima visita àquela tela e roubaria o cursor lá.
   const ficarNaTela = useCallback(() => {
-    setFocoNoComposer(false);
+    setFocoPedido(null);
     ficar();
   }, [ficar]);
 
@@ -132,18 +167,62 @@ export default function App() {
   const idx = id ? entries.findIndex((e) => e.id === id) : -1;
   const entradaDaLista = idx >= 0 ? entries[idx] : null;
 
-  const mostrarSidebar = view !== "home" && (!ehMobile || (view === "notas" && !id));
+  const anteriorId = idx > 0 ? entries[idx - 1].id : null;
+  const proximaId = idx >= 0 && idx < entries.length - 1 ? entries[idx + 1].id : null;
+
+  const mostrarSidebar = ehMobile ? view === "notas" && !id : view === "notas" || view === "cards";
   const mostrarPainel = view === "home" || !ehMobile || view !== "notas" || Boolean(id);
-  const mostrarCaptura = view === "notas" && (!ehMobile || Boolean(id));
+  const mostrarCaptura = view === "notas" && (!ehMobile || !id);
+
+  const acoes = {
+    paleta: abrirBusca,
+    ajuda: abrirAjuda,
+    conversar: () => conversar(),
+    nova: novaNota,
+    voltar,
+    // Folhear não empilha histórico: o Voltar sai da nota, em vez de refazer o caminho nota a nota.
+    anterior: () => anteriorId && navegar({ view: "notas", id: anteriorId }, { substituir: true }),
+    proxima: () => proximaId && navegar({ view: "notas", id: proximaId }, { substituir: true }),
+    ...Object.fromEntries(VISTAS.map((v) => [v.view, () => navegar({ view: v.view })])),
+  };
+  const acoesRef = useRef(acoes);
+  acoesRef.current = acoes;
+
+  // Com um diálogo ou um popover ([data-lado], ui/Popover) aberto, o teclado é dele.
+  useEffect(() => {
+    const aoTeclar = (e) => {
+      if (e.defaultPrevented) return;
+      const acao = acaoDoTeclado(e, { emCampo: ehCampo(e.target) });
+      if (!acao || document.querySelector("dialog[open], [data-lado]")) return;
+      e.preventDefault(); // nem o Ctrl+K do navegador, nem a letra na caixa que acabou de ganhar o foco
+      acoesRef.current[acao]();
+    };
+    window.addEventListener("keydown", aoTeclar);
+    return () => window.removeEventListener("keydown", aoTeclar);
+  }, []);
+
+  const comandos = [
+    { id: "conversar", rotulo: "Conversar com o Fields", termos: "chat perguntar assistente", icone: "message", tecla: "C", executar: () => conversar() },
+    { id: "nova", rotulo: "Nova nota", termos: "criar anotar evento lembrete", icone: "plus", tecla: "N", executar: novaNota },
+    ...VISTAS.map((v, i) => ({
+      id: v.view, rotulo: v.label, termos: "ir abrir", icone: v.icone, tecla: String(i + 1), executar: () => navegar({ view: v.view }),
+    })),
+    { id: "cards", rotulo: "Notas em cards", icone: "grid", executar: () => navegar({ view: "cards" }) },
+    preferencia === "dark"
+      ? { id: "tema", rotulo: "Usar tema claro", termos: "cor aparencia", icone: "sun", executar: () => setPreferencia("light") }
+      : { id: "tema", rotulo: "Usar tema escuro", termos: "cor aparencia", icone: "moon", executar: () => setPreferencia("dark") },
+    ...(ehMobile ? [] : [{ id: "ajuda", rotulo: "Atalhos do teclado", termos: "ajuda", icone: "keyboard", tecla: "?", executar: abrirAjuda }]),
+    { id: "sair", rotulo: "Sair", termos: "logout", icone: "log-out", executar: sair },
+  ];
 
   let conteudo = null;
   if (view === "home") {
     conteudo = (
       <HomePage
-        onClose={() => navegar({ view: "notas" })}
+        voltar={posicao > 0 ? voltar : null}
         onCreated={aoCriar}
         onDadosMudaram={carregar}
-        pedirFoco={focoNoComposer}
+        pedirFoco={focoPedido?.alvo === "composer" ? focoPedido : null}
         aoAtenderFoco={atenderFoco}
       />
     );
@@ -170,14 +249,26 @@ export default function App() {
     conteudo = <AgendaView />;
   }
 
+  const captura = mostrarCaptura && (
+    <InputBar
+      onCreated={aoCriar}
+      bordered
+      pedirFoco={focoPedido?.alvo === "captura" ? focoPedido : null}
+      aoAtenderFoco={atenderFoco}
+    />
+  );
+
   return (
     <div className={styles.casca}>
       <div className={styles.area}>
+        {!ehMobile && <Trilho rota={rota} onBuscar={abrirBusca} onAtalhos={abrirAjuda} />}
         {mostrarSidebar && (
           <Sidebar
             ehMobile={ehMobile}
             rota={rota}
             navegar={navegar}
+            voltar={voltar}
+            onBuscar={abrirBusca}
             busca={busca}
             onBusca={setBusca}
             filtro={filtro}
@@ -194,20 +285,39 @@ export default function App() {
                 ehMobile={ehMobile}
                 rota={rota}
                 navegar={navegar}
+                voltar={voltar}
+                onBuscar={abrirBusca}
                 entrada={entradaDaLista}
-                anteriorId={idx > 0 ? entries[idx - 1].id : null}
-                proximaId={idx >= 0 && idx < entries.length - 1 ? entries[idx + 1].id : null}
+                anteriorId={anteriorId}
+                proximaId={proximaId}
               />
             )}
-            <div ref={conteudoRef} className={styles.conteudo}>
+            <div
+              ref={conteudoRef}
+              className={styles.conteudo}
+              onScroll={(e) => {
+                if (e.target === e.currentTarget) rolagens.current.set(chaveRef.current, e.currentTarget.scrollTop);
+              }}
+            >
               {conteudo}
             </div>
-            {mostrarCaptura && <InputBar onCreated={aoCriar} bordered />}
+            {!ehMobile && captura}
           </main>
         )}
       </div>
 
-      {ehMobile && <MobileNav rota={rota} navegar={navegar} />}
+      {ehMobile && captura}
+      {ehMobile && <MobileNav rota={rota} navegar={navegar} onBuscar={abrirBusca} />}
+
+      {janela === "paleta" && (
+        <Paleta
+          comandos={comandos}
+          onNota={(notaId) => navegar({ view: "notas", id: notaId })}
+          onPerguntar={conversar}
+          onClose={fecharJanela}
+        />
+      )}
+      {janela === "ajuda" && <Atalhos onClose={fecharJanela} />}
 
       {/* O mesmo texto do Cancelar do EditForm: é a mesma perda, por outra porta. */}
       <ConfirmDialog

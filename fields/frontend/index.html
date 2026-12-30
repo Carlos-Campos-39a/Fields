@@ -8,12 +8,12 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!--
       Tema antes da primeira pintura. Mesma regra de src/theme/theme.js (mude os dois juntos):
-      preferência em localStorage "fields.tema" = light | dark | system; sem preferência, claro.
+      preferência em localStorage "fields.tema" = light | dark | system; sem preferência, escuro.
     -->
     <script>
       (function () {
         var raiz = document.documentElement;
-        var preferencia = "light";
+        var preferencia = "dark";
         try {
           var salva = window.localStorage.getItem("fields.tema");
           if (salva === "light" || salva === "dark" || salva === "system") preferencia = salva;

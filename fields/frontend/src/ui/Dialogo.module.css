@@ -1,0 +1,36 @@
+.dialogo {
+  width: min(560px, calc(100vw - 2 * var(--sp-4)));
+  max-height: min(560px, calc(100dvh - 2 * var(--sp-4)));
+  margin: min(14vh, 120px) auto auto;
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  color: var(--text);
+  font-family: var(--font-ui);
+}
+
+.dialogo[open] {
+  display: flex;
+  flex-direction: column;
+  animation: surgir var(--dur-base) var(--ease-out);
+}
+
+.dialogo::backdrop {
+  background: var(--overlay, rgba(0, 0, 0, 0.5));
+}
+
+@keyframes surgir {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+
+@media (max-width: 767.98px) {
+  .dialogo {
+    margin-top: var(--sp-4);
+  }
+}

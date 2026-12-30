@@ -3,7 +3,7 @@ import { Icon, IconButton, Popover, PopoverItem } from "../ui/index.js";
 import { useTema } from "../theme/useTema.js";
 
 // As três preferências, na ordem do menu. "Sistema" segue o prefers-color-scheme e acompanha a
-// troca do sistema sem recarregar (theme/theme.js). O claro é o padrão (plano §4).
+// troca do sistema sem recarregar (theme/theme.js). O escuro é o padrão.
 const OPCOES = Object.freeze([
   { valor: "light", rotulo: "Claro", icone: "sun" },
   { valor: "dark", rotulo: "Escuro", icone: "moon" },
