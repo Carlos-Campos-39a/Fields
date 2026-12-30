@@ -58,7 +58,7 @@ const ProximosCompromissos = z.strictObject({
 );
 
 const BuscarEntradas = z.strictObject({
-  texto: texto("Trecho a procurar no título, no conteúdo ou nas tags (sem caixa e sem acento).").optional(),
+  texto: texto("Palavras a procurar no título, no conteúdo ou nas tags: todas têm de aparecer, em qualquer ordem (sem caixa e sem acento).").optional(),
   tipo: tipoEntrada.describe("Só entradas deste tipo.").optional(),
   de: data("Só entradas com data a partir deste dia (inclusive).").optional(),
   ate: data("Só entradas com data até este dia (inclusive).").optional(),
@@ -80,7 +80,7 @@ const ListarProjetos = z.strictObject({}).describe(
 );
 
 const BuscarTarefas = z.strictObject({
-  texto: texto("Trecho do nome, da ação ou do stakeholder da tarefa (sem caixa e sem acento).").optional(),
+  texto: texto("Palavras do nome, da ação ou do stakeholder da tarefa: todas têm de aparecer, em qualquer ordem (sem caixa e sem acento).").optional(),
   projeto_id: id("Só tarefas deste projeto.").optional(),
   frente_id: id("Só tarefas desta frente.").optional(),
   status: status.describe("Só tarefas com este status (o andamento).").optional(),
@@ -136,6 +136,22 @@ const Lixeira = z.strictObject({
 // Edição: todo campo é opcional menos o id — envie SÓ o que muda. Ausente é "não mexa"; null (onde
 // é aceito) é "apague o valor". Os MAPAS abaixo dizem em que coluna cada argumento cai, e é deles
 // que o desfazer tira os campos que uma reversão pode tocar (desfazer.js, camposReversiveis).
+
+const Procurar = z.strictObject({
+  texto: texto("As palavras que importam do que se procura ('wifi escritório'), não a pergunta inteira."),
+  limite: limite(30, 10).optional(),
+}).describe(
+  "Procura por palavras em TUDO o que está guardado — entradas, comentários, tarefas, reuniões, " +
+  "projetos, frentes e memória — e devolve os achados do mais ao menos parecido, com o id e o trecho " +
+  "em volta do que casou. É a leitura para 'qual é…?', 'o que eu anotei sobre…?', 'quem é…?'. " +
+  "`palavras_achadas` menor que `palavras` = casou só em parte: confira antes de afirmar. Trecho " +
+  "cortado (…) → leia o registro inteiro com a consulta do tipo dele."
+);
+
+const ConsultarMemoria = z.strictObject({}).describe(
+  "Todas as linhas ativas da memória, como estão agora, e quantas ainda cabem. Use para 'o que você " +
+  "lembra de mim?' e antes de mexer na memória."
+);
 
 const NovaEntrada = z.strictObject({
   tipo: tipoEntrada.describe("note = nota; event = evento (compromisso com data); reminder = lembrete; lang_fr/lang_jp = anotação de francês/japonês."),
@@ -321,7 +337,8 @@ const Lembrar = z.strictObject({
   lembrar_em: data("A partir de quando isto passa a importar. Omita para contexto permanente (preferências, fatos sobre pessoas).").optional(),
 }).describe(
   "Guarda na memória algo que o Carlos PEDIU para você lembrar — uma preferência ('prefiro resumo " +
-  "curto'), um fato ('a Ana só atende de manhã') ou um lembrete com data. Use SÓ quando ele pedir " +
+  "curto') ou um contexto que vale para toda conversa ('a Ana só atende de manhã'). Informação para " +
+  "consultar depois (endereço, medida, número, link) é nota: NovaEntrada. Use SÓ quando ele pedir " +
   "explicitamente: a memória entra em todo turno futuro, e inferências suas afogam o que ele pediu."
 );
 
@@ -332,6 +349,7 @@ const Esquecer = z.strictObject({
 export const SCHEMAS = {
   ResumoDoDia, ProximosCompromissos, BuscarEntradas, ConsultarEntrada, ListarProjetos,
   BuscarTarefas, ConsultarTarefa, ListarReunioes, ConsultarReuniao, HistoricoEntidade, Lixeira,
+  Procurar, ConsultarMemoria,
   NovaEntrada, EditarEntrada, ExcluirEntrada, RestaurarEntrada,
   NovoProjeto, EditarProjeto, ExcluirProjeto, RestaurarProjeto,
   NovaFrente, EditarFrente, ExcluirFrente, RestaurarFrente,

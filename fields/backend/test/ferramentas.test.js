@@ -129,7 +129,7 @@ test("leitura que dá certo: {resultado}, e AGENTE_TOOL com os NOMES dos argumen
     frente_id: "f1", frente: "Cobrança", projeto_id: "p1", projeto: "McKinsey",
   });
   const busca = db.chamadas.find((c) => c.sql.includes("FROM tarefas_visiveis t"));
-  assert.ok(busca.params.includes("%deck secreto%"), "termo normalizado (caixa) no LIKE");
+  assert.ok(["%deck%", "%secreto%"].every((t) => busca.params.flat().includes(t)), "cada palavra normalizada (caixa) no seu LIKE");
   assert.ok(busca.params.includes("2026-10-03"), "atrasadas = antes de HOJE, no fuso de Brasília");
   const [linha] = eventos("AGENTE_TOOL");
   assert.deepEqual(linha.argumentos, ["atrasadas", "texto"]);

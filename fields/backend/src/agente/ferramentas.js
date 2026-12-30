@@ -34,6 +34,7 @@ import * as comentarios from "../servicos/comentarios.js";
 import * as historico from "../servicos/historico.js";
 import * as lixeira from "../servicos/lixeira.js";
 import * as memorias from "../servicos/memorias.js";
+import * as procura from "../servicos/procura.js";
 import * as resumo from "../servicos/resumo.js";
 import * as turnos from "../servicos/turnos.js";
 import { comentariosDoAgente, reuniaoDoAgente, trecho } from "../servicos/serializadores.js";
@@ -152,6 +153,15 @@ async function _lixeira(a, x) {
     }));
 }
 
+async function _procurar(a, x) {
+  return procura.procurar(x.db, x.sctx, { texto: a.texto, limite: a.limite ?? 10 });
+}
+
+async function _consultarMemoria(_a, x) {
+  const lista = await memorias.listarAtivas(x.db, x.sctx);
+  return sucesso({ memorias: lista, total: lista.length, ainda_cabem: Math.max(0, MEMORIAS_ATIVAS_MAX - lista.length) });
+}
+
 export const READ_EXECUTORS = {
   ResumoDoDia: _resumoDoDia,
   ProximosCompromissos: _proximosCompromissos,
@@ -164,6 +174,8 @@ export const READ_EXECUTORS = {
   ConsultarReuniao: _consultarReuniao,
   HistoricoEntidade: _historicoEntidade,
   Lixeira: _lixeira,
+  Procurar: _procurar,
+  ConsultarMemoria: _consultarMemoria,
 };
 
 // ── Escrita ───────────────────────────────────────────────────────────────────

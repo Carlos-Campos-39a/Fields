@@ -16,7 +16,7 @@ import { criarApp } from "../src/app.js";
 import { carregarConfig } from "../src/config.js";
 import { emitirCookieSessao, gerarHashSenha } from "../src/auth/sessao.js";
 import { initDB } from "../src/db/schema.js";
-import { executeWrite } from "../src/agente/ferramentas.js";
+import { executeRead, executeWrite } from "../src/agente/ferramentas.js";
 import { desfazerTurno } from "../src/agente/desfazer.js";
 import { catalogo } from "../src/agente/catalogo.js";
 import { hojeISO, somarDias } from "../src/lib/datas.js";
@@ -580,5 +580,85 @@ test("ExcluirComentario → RestaurarComentario: o id vem de ConsultarTarefa; ca
     assert.deepEqual((await comentariosDe()).map((x) => x.texto), ["segundo"], "o escondido volta junto com a tarefa; o excluído, não");
     ok(await op(chamar, "RestaurarComentario", { comentario_id: c.comentario_id }));
     assert.deepEqual((await comentariosDe()).map((x) => x.texto), ["primeiro", "segundo"]);
+  });
+});
+
+// ─── Fase 1 do Fields no celular · Procurar e ConsultarMemoria ───
+
+test("Procurar: palavras soltas, hífen, plural e acento, em todos os tipos; excluído e escondido ficam de fora", { skip }, async () => {
+  await cenario(async ({ chamar }) => {
+    const procurar = async (texto, extra = {}) => ok(await op(chamar, "Procurar", { texto, ...extra })).resultado;
+    const { p, f, t } = await arvoreBasica(chamar);
+    const nota = ok(await op(chamar, "NovaEntrada", { tipo: "note", titulo: "Escritório", conteudo: "A senha do wi-fi é girassol.", tags: ["casa [nova"] })).resultado;
+
+    for (const pergunta of ["senha wifi", "qual é a senha do Wi-Fi?", "wifi senhas", "ESCRITORIO senha", "casa nova"]) {
+      const r = await procurar(pergunta);
+      assert.equal(r.resultados[0]?.entrada_id, nota.entrada_id, pergunta);
+      assert.equal(r.resultados[0].palavras_achadas, r.palavras, pergunta);
+      assert.equal(r.resultados[0].trecho, "A senha do wi-fi é girassol.", "o trecho não leva as tags");
+    }
+
+    // Um de cada tipo, com o id próprio e onde está.
+    const c = ok(await op(chamar, "NovoComentario", { alvo_tipo: "TAREFA", alvo_id: t.tarefa_id, texto: "a Zuleica pediu gráfico" })).resultado;
+    const reuniao = ok(await op(chamar, "NovaReuniao", { titulo: "Banca", data: AMANHA(), pauta: "falar com a Zuleica" })).resultado;
+    const tarefaZ = ok(await op(chamar, "NovaTarefa", { frente_id: f.frente_id, nome: "Orçamento", stakeholder: "Zuleica" })).resultado;
+    const m = ok(await op(chamar, "Lembrar", { texto: "a Zuleica só atende de manhã" })).resultado;
+    const z = await procurar("quem é Zuleica");
+    assert.deepEqual(new Set(z.resultados.map((r) => r.comentario_id ?? r.reuniao_id ?? r.tarefa_id ?? r.memoria_id)),
+      new Set([c.comentario_id, reuniao.reuniao_id, tarefaZ.tarefa_id, m.memoria_id]));
+    const comentario = z.resultados.find((r) => r.tipo === "COMENTARIO");
+    assert.deepEqual([comentario.alvo_tipo, comentario.alvo_id, comentario.onde], ["TAREFA", t.tarefa_id, "Revisar deck"]);
+    assert.equal(z.resultados.find((r) => r.tipo === "TAREFA").onde, "Cobrança › McKinsey");
+    // O nome no título vem antes de quem só está dentro dele.
+    assert.equal((await procurar("mckinsey")).resultados[0].projeto_id, p.projeto_id);
+    assert.equal((await procurar("cobrança")).resultados[0].frente_id, f.frente_id);
+
+    // Casou em parte: aparece depois, e a saída diz quantas palavras faltaram.
+    const parte = await procurar("senha girassol inexistente");
+    assert.deepEqual([parte.palavras, parte.resultados[0].palavras_achadas], [3, 2]);
+    assert.deepEqual((await procurar("inexistente xyzzy")).resultados, []);
+    assert.deepEqual((await procurar("%")).resultados, [], "curinga não lista tudo");
+    const curta = await procurar("zuleica", { limite: 1 });
+    assert.deepEqual([curta.total, curta.ha_mais], [1, true]);
+
+    // Excluir o projeto esconde a tarefa E o comentário dela; memória esquecida sai.
+    ok(await op(chamar, "ExcluirProjeto", { projeto_id: p.projeto_id }));
+    ok(await op(chamar, "Esquecer", { trecho: "Zuleica" }));
+    assert.deepEqual((await procurar("zuleica")).resultados.map((r) => r.tipo), ["REUNIAO"]);
+    // Sobra só o evento do seed (tag McKinsey): nem o projeto, nem a frente, nem as tarefas dele.
+    assert.deepEqual((await procurar("mckinsey")).resultados.map((r) => r.tipo), ["ENTRADA"]);
+    ok(await op(chamar, "ExcluirEntrada", { entrada_id: nota.entrada_id }));
+    assert.deepEqual((await procurar("senha wifi")).resultados, []);
+  });
+});
+
+test("Procurar: com os comentários indisponíveis (modo legado), responde sem eles e diz", { skip }, async () => {
+  await cenario(async ({ pool }) => {
+    const r = await executeRead("Procurar", { texto: "qualquer coisa" }, { db: pool, origem: "mcp", turnoId: null, canal: "mcp", comentariosMigrados: false });
+    assert.equal(r.resultado.comentarios_indisponiveis, true);
+  });
+});
+
+test("BuscarEntradas e BuscarTarefas: todas as palavras, em qualquer ordem — e só pontuação não lista tudo", { skip }, async () => {
+  await cenario(async ({ chamar }) => {
+    const { t } = await arvoreBasica(chamar);
+    const nota = ok(await op(chamar, "NovaEntrada", { tipo: "note", titulo: "Wi-Fi", conteudo: "senha do escritório" })).resultado;
+    const entradas = async (texto) => ok(await op(chamar, "BuscarEntradas", { texto })).resultado.entradas.map((e) => e.entrada_id);
+    const tarefas = async (texto) => ok(await op(chamar, "BuscarTarefas", { texto })).resultado.tarefas.map((x) => x.tarefa_id);
+    assert.deepEqual(await entradas("senha wifi"), [nota.entrada_id]);
+    assert.deepEqual(await entradas("senha banco"), [], "uma palavra que falta tira da lista");
+    assert.deepEqual(await entradas("???"), []);
+    assert.deepEqual(await tarefas("deck revisar"), [t.tarefa_id]);
+    assert.deepEqual(await tarefas("???"), []);
+  });
+});
+
+test("ConsultarMemoria: as linhas ativas de agora e quanto ainda cabe", { skip }, async () => {
+  await cenario(async ({ chamar }) => {
+    ok(await op(chamar, "Lembrar", { texto: "prefiro resumo curto" }));
+    ok(await op(chamar, "Lembrar", { texto: "a Ana só atende de manhã" }));
+    ok(await op(chamar, "Esquecer", { trecho: "Ana" }));
+    const r = ok(await op(chamar, "ConsultarMemoria")).resultado;
+    assert.deepEqual([r.memorias.map((x) => x.texto), r.total, r.ainda_cabem], [["prefiro resumo curto"], 1, 19]);
   });
 });
