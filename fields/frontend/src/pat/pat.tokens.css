@@ -1,0 +1,75 @@
+/*
+ * A marca da Pat. Os MESMOS nomes de token do Fields', com outros valores: os primitivos de src/ui/
+ * mudam de cara sem nenhuma cópia. Vale enquanto <html data-marca="pat"> (usePatMarca), e no <html>
+ * — não num wrapper — porque o Toast e o Popover são montados no <body>.
+ *
+ * Grafite e verde-lima; o coral é só do cupom. O lima é preenchimento, nunca texto no claro: a tinta
+ * dele é --accent-ink. Contraste medido sobre --bg e --surface.
+ */
+:root[data-marca="pat"] {
+  --font-ui: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-serif: "Sora", "Inter", system-ui, sans-serif; /* os títulos: aqui, geométricos */
+
+  --bg: #f3f5f2;
+  --surface: #ffffff;
+  --surface-2: #e9ede7;
+  --border: #dce2d9;
+  --border-strong: #b9c3b6;
+  --decorative: #97a394;
+  --text: #161c18;
+  --text-2: #4a544c;
+  --text-3: #5d685f;
+
+  --accent: #b8ec2f;
+  --accent-ink: #46690a;
+  --accent-soft: rgba(184, 236, 47, 0.28);
+  --on-fill: #161c18;
+  --success: #7fc33b;
+  --success-ink: #3c6a14;
+  --success-soft: rgba(127, 195, 59, 0.18);
+  --danger: #b3261e;
+  --danger-hover: #951d17;
+  --on-danger: #ffffff;
+  --danger-soft: rgba(179, 38, 30, 0.1);
+  --primary-bg-hover: #2c362f;
+  --radius-sm: 8px;
+  --radius-lg: 14px;
+
+  /* Só da Pat */
+  --pat-topo: #161c18;
+  --pat-topo-texto: #f3f5f2;
+  --pat-topo-suave: #a9b5ab;
+  --pat-cupom: #ff6b4a;
+  --pat-cupom-ink: #b1341a;
+  --pat-cupom-soft: #ffece6;
+  --pat-placa: #dfe7da;
+}
+
+:root[data-marca="pat"][data-theme="dark"] {
+  --bg: #111613;
+  --surface: #1a211c;
+  --surface-2: #252e28;
+  --border: #2f3a32;
+  --border-strong: #47554b;
+  --decorative: #5e6b61;
+  --text: #f0f4ef;
+  --text-2: #b4c0b6;
+  --text-3: #95a298;
+
+  --accent-ink: #b8ec2f;
+  --accent-soft: rgba(184, 236, 47, 0.16);
+  --success-ink: #9bd95d;
+  --danger: #f28b82;
+  --danger-hover: #f6a39c;
+  --on-danger: #161c18;
+  --danger-soft: rgba(242, 139, 130, 0.16);
+  --primary-bg-hover: #d5ddd4;
+
+  --pat-topo: #0b0f0c;
+  --pat-cupom-ink: #ff9a80;
+  --pat-cupom-soft: #33201a;
+  --pat-placa: #252e28;
+}
+
+/* A Inter é mais alta que a fonte do Fields': com line-height 1, o rótulo do botão cortava o "g". */
+:root[data-marca="pat"] button { line-height: 1.35; }

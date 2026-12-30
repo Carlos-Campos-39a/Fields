@@ -129,7 +129,7 @@ test("normalizarEnvelope: o §3.3 exato → só o que o Fields usa; o `history` 
   assert.equal(r.ok, true);
   assert.deepEqual(r.envelope, {
     eventId: "wamid.HBgNNTUxMTk5OTk5ODg4OBUCABIYFjNFQjBEMkIzQkM5RkYxQTkxQzcA",
-    attempt: 1, botId: 3, channelId: 1, conversationId: 42, waId: "5511999998888", janelaAberta: true,
+    attempt: 1, botId: 3, channelId: 1, conversationId: 42, waId: "5511999998888", nome: "Carlos", janelaAberta: true,
     tipo: "TEXT", texto: "quais tasks da frente de dados vencem essa semana?", legenda: null,
     transcricao: null, transcricaoFalhou: false,
     criadoEm: "2026-10-03T14:22:05+00:00", enviadoEm: "2026-10-03T14:22:07.431290+00:00", anteriores: [],

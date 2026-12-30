@@ -5,6 +5,7 @@ import {
   ACOES_HISTORICO, ALVOS_COMENTARIO, AVISO_PENDENTE, CANAIS, ENTIDADES, EVENTO_EM_VOO, MEMORIA_ATIVA, ORIGENS, REPETE_NUNCA, REPETICOES, ROLES_MENSAGEM,
   SESSAO_ATIVA, STATUS_AVISO, STATUS_EVENTO, STATUS_MEMORIA, STATUS_SESSAO,
 } from "../dominio/enums.js";
+import { ORIGENS_COMENTARIO, PAPEIS, TIPOS_CUPOM, TIPOS_INTERACAO, TIPOS_LOCAL } from "../pat/dominio.js";
 import { MEMORIA_TEXTO_MAX } from "../dominio/limites.js";
 import { AVISAR_MIN_MAX } from "../dominio/avisos.js";
 import { aplicarMigracoes } from "./migracoes.js";
@@ -262,6 +263,124 @@ export const DDL_A3 = `
     );
 `;
 
+// ─── Pat: o bot de restaurantes e festas — só tabelas novas, prefixo pat_; nada do Fields muda ───
+//
+// pat_locais é o catálogo; comentários, cupons e dicas penduram nele. pat_contatos é quem fala com a
+// Pat (wa_id na forma canônica, com o nono dígito), pat_mensagens é o espelho da conversa que a tela
+// mostra, e pat_interacoes o que aconteceu nela (busca, indicação, cupom, favorito, avaliação).
+// Apagar um contato leva tudo o que é dele (CASCADE): é o pedido de exclusão de dados.
+//
+// Os índices únicos são regra de negócio: um cupom por pessoa (pedir de novo devolve o mesmo, sem
+// gastar o limite), um favorito e uma avaliação por local.
+export const DDL_PAT = `
+    CREATE TABLE IF NOT EXISTS pat_locais (
+      id            TEXT PRIMARY KEY,
+      tipo          TEXT        NOT NULL CONSTRAINT pat_locais_tipo_check CHECK (tipo IN (${listaSql(TIPOS_LOCAL)})),
+      nome          TEXT        NOT NULL,
+      descricao     TEXT,
+      endereco      TEXT,
+      bairro        TEXT,
+      cidade        TEXT,
+      lat           DOUBLE PRECISION,
+      lng           DOUBLE PRECISION,
+      maps_url      TEXT,
+      faixa_preco   SMALLINT,
+      preco_medio   INTEGER,
+      cozinha       TEXT,
+      tags          JSONB       NOT NULL DEFAULT '[]',
+      restricoes    JSONB       NOT NULL DEFAULT '[]',
+      horario       TEXT,
+      telefone      TEXT,
+      instagram     TEXT,
+      foto_url      TEXT,
+      data_evento   TEXT,
+      hora_evento   TEXT,
+      ativo         BOOLEAN     NOT NULL DEFAULT true,
+      criado_em     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      atualizado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      deleted_at    TIMESTAMPTZ
+    );
+
+    CREATE TABLE IF NOT EXISTS pat_contatos (
+      id           TEXT PRIMARY KEY,
+      wa_id        TEXT        NOT NULL UNIQUE,
+      nome         TEXT,
+      bairro       TEXT,
+      lat          DOUBLE PRECISION,
+      lng          DOUBLE PRECISION,
+      posicao_em   TIMESTAMPTZ,
+      preferencias JSONB       NOT NULL DEFAULT '{}',
+      link_versao  INTEGER     NOT NULL DEFAULT 1,
+      criado_em    TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ultima_em    TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS pat_comentarios (
+      id         TEXT PRIMARY KEY,
+      local_id   TEXT        NOT NULL REFERENCES pat_locais(id) ON DELETE CASCADE,
+      contato_id TEXT        REFERENCES pat_contatos(id) ON DELETE CASCADE,
+      autor      TEXT,
+      nota       SMALLINT,
+      texto      TEXT        NOT NULL DEFAULT '',
+      origem     TEXT        NOT NULL CONSTRAINT pat_comentarios_origem_check CHECK (origem IN (${listaSql(ORIGENS_COMENTARIO)})),
+      criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      deleted_at TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS pat_comentarios_local_idx ON pat_comentarios (local_id) WHERE deleted_at IS NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS pat_comentarios_um_por_contato_idx ON pat_comentarios (contato_id, local_id);
+
+    CREATE TABLE IF NOT EXISTS pat_cupons (
+      id          TEXT PRIMARY KEY,
+      local_id    TEXT        NOT NULL REFERENCES pat_locais(id) ON DELETE CASCADE,
+      codigo      TEXT        NOT NULL,
+      descricao   TEXT,
+      tipo        TEXT        NOT NULL CONSTRAINT pat_cupons_tipo_check CHECK (tipo IN (${listaSql(TIPOS_CUPOM)})),
+      valor       DOUBLE PRECISION,
+      validade    TEXT,
+      limite_usos INTEGER,
+      ativo       BOOLEAN     NOT NULL DEFAULT true,
+      criado_em   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      deleted_at  TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS pat_cupons_local_idx ON pat_cupons (local_id) WHERE deleted_at IS NULL;
+
+    CREATE TABLE IF NOT EXISTS pat_dicas (
+      id         TEXT PRIMARY KEY,
+      titulo     TEXT        NOT NULL,
+      texto      TEXT        NOT NULL,
+      bairro     TEXT,
+      tags       JSONB       NOT NULL DEFAULT '[]',
+      local_id   TEXT        REFERENCES pat_locais(id) ON DELETE SET NULL,
+      ativa      BOOLEAN     NOT NULL DEFAULT true,
+      criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      deleted_at TIMESTAMPTZ
+    );
+
+    CREATE TABLE IF NOT EXISTS pat_mensagens (
+      id         BIGSERIAL PRIMARY KEY,
+      contato_id TEXT        NOT NULL REFERENCES pat_contatos(id) ON DELETE CASCADE,
+      papel      TEXT        NOT NULL CONSTRAINT pat_mensagens_papel_check CHECK (papel IN (${listaSql(PAPEIS)})),
+      tipo       TEXT        NOT NULL DEFAULT 'TEXTO',
+      texto      TEXT        NOT NULL,
+      criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS pat_mensagens_contato_idx ON pat_mensagens (contato_id, id DESC);
+
+    CREATE TABLE IF NOT EXISTS pat_interacoes (
+      id         BIGSERIAL PRIMARY KEY,
+      contato_id TEXT        NOT NULL REFERENCES pat_contatos(id) ON DELETE CASCADE,
+      tipo       TEXT        NOT NULL CONSTRAINT pat_interacoes_tipo_check CHECK (tipo IN (${listaSql(TIPOS_INTERACAO)})),
+      local_id   TEXT        REFERENCES pat_locais(id) ON DELETE CASCADE,
+      cupom_id   TEXT        REFERENCES pat_cupons(id) ON DELETE CASCADE,
+      dados      JSONB       NOT NULL DEFAULT '{}',
+      criado_em  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS pat_interacoes_contato_idx ON pat_interacoes (contato_id, id DESC);
+    CREATE INDEX IF NOT EXISTS pat_interacoes_tipo_idx ON pat_interacoes (tipo, criado_em);
+    CREATE UNIQUE INDEX IF NOT EXISTS pat_interacoes_cupom_idx ON pat_interacoes (contato_id, cupom_id) WHERE tipo = 'CUPOM';
+    CREATE UNIQUE INDEX IF NOT EXISTS pat_interacoes_favorito_idx ON pat_interacoes (contato_id, local_id) WHERE tipo = 'FAVORITO';
+`;
+
 // ─── Fase 2 · avisos no WhatsApp ───
 //
 // entries.avisar_min: null = sem aviso (toda linha que já existia, então nada antigo começa a tocar);
@@ -302,6 +421,7 @@ export async function initDB(db) {
   await db.query(DDL_A2);
   await db.query(DDL_A2B);
   await db.query(DDL_A3);
+  await db.query(DDL_PAT);
   await db.query(DDL_AVISOS);
 
   // Seed if empty (conta também as excluídas: excluir tudo não ressemeia o banco)

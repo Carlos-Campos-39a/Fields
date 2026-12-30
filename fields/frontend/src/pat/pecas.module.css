@@ -1,0 +1,117 @@
+.espera { display: grid; place-items: center; min-height: 240px; color: var(--text-3); }
+
+.foto {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  background: var(--pat-placa);
+  color: var(--decorative);
+}
+/* Sem foto, a placa não ganha a altura de uma. */
+.semFoto { aspect-ratio: 5 / 2; }
+.foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.cartao {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  transition: border-color var(--dur-fast) ease;
+}
+a.cartao:hover { border-color: var(--text-3); }
+.cartaoCorpo { display: flex; flex: 1; flex-direction: column; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
+.cartaoCorpo h3 { font: 600 var(--fs-md) / var(--lh-tight) var(--font-serif); overflow-wrap: anywhere; }
+.cartaoCorpo p { color: var(--text-2); font-size: var(--fs-sm); line-height: var(--lh-base); }
+.cartaoCorpo .selos { margin-top: auto; padding-top: var(--sp-2); }
+.aviso {
+  position: absolute;
+  top: var(--sp-3);
+  left: var(--sp-3);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--pat-topo);
+  color: var(--pat-topo-texto);
+  font-size: var(--fs-xs);
+}
+
+.selos { display: flex; flex-wrap: wrap; gap: 6px; }
+.selo, .nota, .seloCupom {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-medium);
+  font-variant-numeric: tabular-nums;
+}
+.nota { background: var(--accent); color: var(--on-fill); font-weight: var(--fw-semibold); }
+.seloCupom { background: var(--pat-cupom-soft); color: var(--pat-cupom-ink); }
+
+/* O bilhete: a borda picotada com os dois recortes, na cor do fundo da página. */
+.bilhete {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.bilheteCorpo { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; padding: var(--sp-4); }
+.bilheteCorpo strong { font: 600 var(--fs-md) / var(--lh-tight) var(--font-serif); color: var(--pat-cupom-ink); }
+.bilheteCorpo span { font-size: var(--fs-base); overflow-wrap: anywhere; }
+.bilheteCorpo small { color: var(--text-3); font-size: var(--fs-xs); }
+.bilheteCodigo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-width: 128px;
+  max-width: 45%;
+  padding: var(--sp-3) var(--sp-4);
+  border-left: 2px dashed var(--border-strong);
+}
+.bilheteCodigo::before, .bilheteCodigo::after {
+  content: "";
+  position: absolute;
+  left: -9px;
+  width: 16px;
+  height: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+}
+.bilheteCodigo::before { top: -1px; border-top: 0; border-radius: 0 0 9px 9px; }
+.bilheteCodigo::after { bottom: -1px; border-bottom: 0; border-radius: 9px 9px 0 0; }
+.bilheteCodigo code { font: 600 var(--fs-base) var(--font-mono); overflow-wrap: anywhere; text-align: center; }
+.apagado .bilheteCorpo strong { color: var(--text-3); }
+
+.atividade { display: flex; flex-direction: column; list-style: none; }
+.atividade li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-base);
+  line-height: var(--lh-base);
+  overflow-wrap: anywhere;
+}
+.atividade li:last-child { border-bottom: 0; }
+.atividade time { color: var(--text-3); font-size: var(--fs-xs); white-space: nowrap; }
+.ponto, .pontoCupom { display: grid; place-items: center; width: 28px; height: 28px; border-radius: var(--radius-sm); background: var(--accent-soft); color: var(--accent-ink); }
+.pontoCupom { background: var(--pat-cupom-soft); color: var(--pat-cupom-ink); }
+
+.secao { display: flex; flex-direction: column; gap: var(--sp-3); min-width: 0; }
+.secao > header { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); min-height: 32px; }
+.secao h2 { font: 600 var(--fs-md) / var(--lh-tight) var(--font-serif); }

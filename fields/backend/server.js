@@ -40,6 +40,8 @@ initDB(pool)
         // coisa a olhar. Desligado, o webhook responde handoff a quem assina e 503 sem o segredo.
         whatsapp_habilitado: config.whatsapp.habilitado,
         whatsapp_desligado_responde: config.whatsapp.habilitado ? undefined : config.whatsapp.segredo ? "HANDOFF" : "503",
+        pat_habilitada: config.pat.habilitado,
+        pat_link_do_cliente: Boolean(config.pat.urlPublica),
         whatsapp_template_janela_fechada: Boolean(config.whatsapp.templateJanelaFechada),
         avisos_habilitados: config.avisos.habilitado,
         avisos_template: Boolean(config.avisos.template),

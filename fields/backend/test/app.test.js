@@ -397,7 +397,7 @@ test("POST /api/entries sem data usa o hoje de Brasília", async () => {
 });
 
 // ─── Guardas reflexivas ───
-test("as URLs são exatamente as de antes, mais as três de auth, as dez da A1, as seis da A2, as quatro do chat (A2b) e o webhook do WhatsApp (A3)", async () => {
+test("as URLs são exatamente as de antes, mais as três de auth, as dez da A1, as seis da A2, as quatro do chat (A2b), o webhook do WhatsApp (A3) e as da Pat", async () => {
   const s = await subir();
   try {
     const rotas = s.app.locals.rotas.map((r) => `${r.metodo} ${r.template}`).sort();
@@ -421,14 +421,25 @@ test("as URLs são exatamente as de antes, mais as três de auth, as dez da A1, 
       "POST /api/ops/:name",
       "POST /api/projects", "POST /api/projects/:id/restaurar",
       "POST /api/projects/:projectId/frentes", "POST /api/tasks/:id/restaurar",
-    ]);
+      // A Pat
+      "DELETE /api/pat/comentarios/:id", "DELETE /api/pat/contatos/:id", "DELETE /api/pat/cupons/:id",
+      "DELETE /api/pat/dicas/:id", "DELETE /api/pat/locais/:id", "GET /api/pat/contatos",
+      "GET /api/pat/contatos/:id", "GET /api/pat/cupons", "GET /api/pat/dicas",
+      "GET /api/pat/locais", "GET /api/pat/locais/:id", "GET /api/pat/p/:token",
+      "GET /api/pat/resumo", "PATCH /api/pat/cupons/:id", "PATCH /api/pat/dicas/:id",
+      "PATCH /api/pat/locais/:id", "POST /api/pat/contatos/:id/renovar-link", "POST /api/pat/coordenadas",
+      "POST /api/pat/cupons", "POST /api/pat/dicas", "POST /api/pat/locais",
+      "POST /api/pat/locais/:id/comentarios", "POST /api/pat/locais/:id/restaurar", "POST /api/pat/whatsapp",
+    ].sort());
   } finally { await s.fechar(); }
 });
 
 test("toda rota fora de ROTAS_PUBLICAS responde 401 sem credencial", async () => {
   // O webhook do WhatsApp (A3) é público para a SESSÃO, não para o mundo: quem o autentica é o HMAC da
   // Les Chats (test/whatsapp.test.js cobre a recusa sem ele).
-  assert.deepEqual([...ROTAS_PUBLICAS], ["GET /api/health", "POST /api/auth/login", "POST /api/agente/whatsapp"], "a guarda da guarda");
+  assert.deepEqual([...ROTAS_PUBLICAS], [
+    "GET /api/health", "POST /api/auth/login", "POST /api/agente/whatsapp", "POST /api/pat/whatsapp", "GET /api/pat/p/:token",
+  ], "a guarda da guarda");
   const s = await subir();
   try {
     for (const { metodo, template } of s.app.locals.rotas) {

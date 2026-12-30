@@ -44,7 +44,7 @@ export function MobileNav({ rota, navegar, onBuscar }) {
 
   return (
     <nav ref={barraRef} className={styles.barra} aria-label="Navegação principal">
-      {VISTAS.map(({ view, icone, label }) => (
+      {VISTAS.filter((v) => !v.noMais).map(({ view, icone, label }) => (
         <a
           key={view}
           href={formatHash({ view })}
@@ -79,6 +79,11 @@ export function MobileNav({ rota, navegar, onBuscar }) {
         label="Mais opções"
         width={220}
       >
+        {VISTAS.filter((v) => v.noMais).map(({ view, icone, label }) => (
+          <PopoverItem key={view} icon={<Icon name={icone} />} onClick={() => { fechar(); navegar({ view }); }}>
+            {label}
+          </PopoverItem>
+        ))}
         <PopoverItem
           icon={<Icon name="grid" />}
           selected={rota.view === "cards"}

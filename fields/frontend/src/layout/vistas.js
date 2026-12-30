@@ -1,6 +1,9 @@
-// As cinco vistas de primeiro nível — as MESMAS na barra lateral (desktop) e na barra inferior
+// As vistas de primeiro nível — as MESMAS na barra lateral (desktop) e na barra inferior
 // (celular). Uma lista só: no monólito o celular escondia Projetos, Agenda e Kanban porque cada
 // barra tinha a sua cópia e só uma delas era mostrada por vez.
+//
+// A Pat tem casca e identidade próprias (pat/PatShell.jsx). `noMais`: na barra do celular ela mora no
+// menu "Mais", porque um sexto item espremeria os rótulos.
 //
 // "Cards" não está aqui de propósito: é outra EXIBIÇÃO das notas (#/cards), e não outra vista.
 // Ela mora no seletor Lista/Cards do TopBar e no menu "Mais" do celular.
@@ -11,6 +14,7 @@ export const VISTAS = Object.freeze([
   { view: "projetos", icone: "folder", label: "Projetos" },
   { view: "kanban", icone: "columns", label: "Kanban" },
   { view: "agenda", icone: "calendar", label: "Agenda" },
+  { view: "pat", icone: "utensils", label: "Pat", noMais: true },
 ]);
 
 /** A vista `view` está ativa na rota? #/cards conta como Notas (são as mesmas entradas). */

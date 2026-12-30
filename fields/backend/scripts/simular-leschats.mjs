@@ -14,6 +14,10 @@
 //   node --env-file=.env scripts/simular-leschats.mjs --texto oi --janela-fechada         # → template/handoff
 //   node --env-file=.env scripts/simular-leschats.mjs --texto oi --desvio=-400           # → 403 (fora da janela)
 //
+//   node --env-file=.env scripts/simular-leschats.mjs --pat --wa-id 5511999990001 --localizacao "-23.561,-46.691"
+//   node --env-file=.env scripts/simular-leschats.mjs --pat --wa-id 5511999990001 --texto "restaurante perto de mim?"
+//
+// Com --pat, o alvo é o webhook da Pat, e o segredo é o PAT_LESCHATS_SEGREDO.
 // O SEGREDO vem só de LESCHATS_SEGREDO no ambiente (o .env local) — nunca por argumento, que fica no
 // histórico do shell. Ele não é impresso. O wa_id padrão é FIELDS_DONO_WA_ID (o do Carlos).
 //
@@ -33,6 +37,9 @@ Uso: node --env-file=.env scripts/simular-leschats.mjs [opções]
   --audio <transcrição> áudio já transcrito pela Les Chats (message.transcription.text)
   --audio-erro          áudio cuja transcrição falhou (message.transcription_error)
   --imagem [legenda]    imagem, com a legenda dada (sem legenda: --imagem "")
+  --pat                 fala com a Pat (POST /api/pat/whatsapp, com PAT_LESCHATS_SEGREDO)
+  --localizacao <l,l>   localização compartilhada ("lat,lng"; com --texto, o texto vira o rótulo)
+  --nome <nome>         o nome do contato
   --antes <msg>         uma mensagem ANTERIOR da rajada, só no history, sem POST próprio (repita,
                         em ordem: --antes "cria a tarefa ligar pro banco" --texto "pra amanhã")
   --wamid <id>          o event_id (o wamid); repita o mesmo para testar a idempotência
@@ -53,6 +60,9 @@ try {
       audio: { type: "string" },
       "audio-erro": { type: "boolean" },
       imagem: { type: "string" },
+      pat: { type: "boolean" },
+      localizacao: { type: "string" },
+      nome: { type: "string" },
       antes: { type: "string", multiple: true },
       wamid: { type: "string" },
       "wa-id": { type: "string" },
@@ -72,9 +82,10 @@ try {
 }
 if (opcoes.ajuda) { console.log(AJUDA); process.exit(0); }
 
-const segredo = process.env.LESCHATS_SEGREDO;
+const nomeDoSegredo = opcoes.pat ? "PAT_LESCHATS_SEGREDO" : "LESCHATS_SEGREDO";
+const segredo = process.env[nomeDoSegredo];
 if (!segredo) {
-  console.error("LESCHATS_SEGREDO não está no ambiente. Rode com: node --env-file=.env scripts/simular-leschats.mjs …");
+  console.error(nomeDoSegredo + " não está no ambiente. Rode com: node --env-file=.env scripts/simular-leschats.mjs …");
   process.exit(2);
 }
 const tentativa = Number(opcoes.tentativa);
@@ -83,7 +94,7 @@ if (!Number.isInteger(tentativa) || tentativa < 1 || !Number.isInteger(desvio)) 
   console.error("--tentativa e --desvio são inteiros (tentativa ≥ 1).");
   process.exit(2);
 }
-const url = opcoes.url ?? `http://localhost:${process.env.PORT || 3001}/api/agente/whatsapp`;
+const url = opcoes.url ?? `http://localhost:${process.env.PORT || 3001}/api/${opcoes.pat ? "pat" : "agente"}/whatsapp`;
 
 // ── O envelope: o §3.3 do contrato, com o que a linha de comando pediu ─────────
 const base = JSON.parse(readFileSync(new URL("../test/fixtures/leschats/mensagem-texto.json", import.meta.url), "utf8"));
@@ -96,7 +107,7 @@ const envelope = {
   event_id: wamid,
   sent_at: agora.toISOString(),
   attempt: tentativa,
-  contact: { ...base.contact, wa_id: waId, phone_e164: `+${waId}` },
+  contact: { ...base.contact, wa_id: waId, phone_e164: `+${waId}`, ...(opcoes.nome ? { name: opcoes.nome } : {}) },
   window: opcoes["janela-fechada"]
     ? { ...base.window, open: false, requires_template: true, seconds_remaining: 0 }
     : { ...base.window, expires_at: new Date(agora.getTime() + 86_400_000).toISOString(), seconds_remaining: 86_400 },
@@ -118,6 +129,8 @@ if (opcoes.audio !== undefined || opcoes["audio-erro"]) {
   else Object.assign(m, { transcription: { text: opcoes.audio, provider: "simulado", model: "simulado", duration_ms: 0 }, transcription_error: null });
 } else if (opcoes.imagem !== undefined) {
   Object.assign(m, { type: "IMAGE", text: null, caption: opcoes.imagem || null, media_mime: "image/jpeg", media_url: null });
+} else if (opcoes.localizacao !== undefined) {
+  Object.assign(m, { type: "LOCATION", text: opcoes.texto ? `${opcoes.texto} (${opcoes.localizacao})` : opcoes.localizacao });
 } else if (opcoes.texto !== undefined) {
   m.text = opcoes.texto;
 }
