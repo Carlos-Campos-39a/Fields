@@ -224,6 +224,42 @@ function configDaPat(env, problemas, agente) {
   });
 }
 
+// ─── Fase 2 · os avisos ───
+
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+const IDIOMA = /^[a-z]{2,3}(_[A-Z]{2})?$/;
+
+function urlDaApi(cru) {
+  try {
+    const u = new URL(cru);
+    const local = u.protocol === "http:" && ["localhost", "127.0.0.1"].includes(u.hostname);
+    return u.protocol === "https:" || local ? u.origin : null;
+  } catch { return null; }
+}
+
+/**
+ * Os avisos no WhatsApp. Só pesam com AVISOS_HABILITADO — e aí exigem o WhatsApp ligado: é o segredo e
+ * a conversa dele que o envio usa. Sem template, o que cai fora da janela de 24 h espera o Carlos
+ * escrever.
+ */
+function configDosAvisos(env, whatsapp, problemas) {
+  const habilitado = flagLigada(env.AVISOS_HABILITADO);
+  const cru = String(env.LESCHATS_API_URL ?? "").trim();
+  const nome = String(env.LESCHATS_TEMPLATE_AVISO ?? "").trim();
+  const idioma = String(env.LESCHATS_TEMPLATE_AVISO_IDIOMA ?? "").trim() || "pt_BR";
+  const horaDoResumo = String(env.RESUMO_MANHA_HORA ?? "").trim() || null;
+  const apiUrl = urlDaApi(cru);
+  if (habilitado) {
+    if (!whatsapp.habilitado) problemas.invalidas.push("AVISOS_HABILITADO (exige WHATSAPP_HABILITADO)");
+    if (!cru) problemas.faltando.push("LESCHATS_API_URL");
+    else if (!apiUrl) problemas.invalidas.push("LESCHATS_API_URL (https://…)");
+    if (nome && !NOME_TEMPLATE.test(nome)) problemas.invalidas.push("LESCHATS_TEMPLATE_AVISO (nome de template da Meta: minúsculas, dígitos e _)");
+    if (!IDIOMA.test(idioma)) problemas.invalidas.push("LESCHATS_TEMPLATE_AVISO_IDIOMA (ex.: pt_BR)");
+    if (horaDoResumo && !HHMM.test(horaDoResumo)) problemas.invalidas.push("RESUMO_MANHA_HORA (HH:MM)");
+  }
+  return Object.freeze({ habilitado, apiUrl, template: nome ? Object.freeze({ nome, idioma }) : null, horaDoResumo });
+}
+
 export function carregarConfig(env = process.env) {
   const problemas = { faltando: [], curtas: [], invalidas: [] };
   for (const nome of OBRIGATORIAS) if (!env[nome]) problemas.faltando.push(nome);
@@ -234,6 +270,7 @@ export function carregarConfig(env = process.env) {
   const agente = configDoAgente(env, problemas);
   const whatsapp = configDoWhatsapp(env, problemas);
   const pat = configDaPat(env, problemas, agente);
+  const avisos = configDosAvisos(env, whatsapp, problemas);
   if (whatsapp.habilitado && agente.orcamentoMs.whatsapp > ORCAMENTO_WHATSAPP_MAX_S * 1000) {
     problemas.invalidas.push(
       `AGENTE_ORCAMENTO_WHATSAPP_S (no máximo ${ORCAMENTO_WHATSAPP_MAX_S} com WHATSAPP_HABILITADO: ` +
@@ -256,5 +293,6 @@ export function carregarConfig(env = process.env) {
     agente,
     whatsapp,
     pat,
+    avisos,
   });
 }

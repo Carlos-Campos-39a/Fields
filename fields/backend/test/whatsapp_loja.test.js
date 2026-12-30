@@ -59,7 +59,7 @@ test("obterEvento, concluirEvento e gravarCanal: o SQL e os parâmetros (a respo
   assert.deepEqual(canal.params, ["5511999998888", 42, 3]);
 
   const loja = lojaEventosSql(db);
-  assert.deepEqual(Object.keys(loja).sort(), ["absorver", "concluir", "gravarCanal", "obter", "reservar"]);
+  assert.deepEqual(Object.keys(loja).sort(), ["absorver", "concluir", "gravarCanal", "liberarAvisos", "obter", "reservar"]);
 });
 
 test("absorverEventos (a rajada): um INSERT ... ON CONFLICT DO NOTHING como CONCLUIDO {} — devolve só os wamids que eram novos", async () => {

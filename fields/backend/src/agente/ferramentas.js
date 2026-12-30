@@ -37,14 +37,14 @@ import * as memorias from "../servicos/memorias.js";
 import * as procura from "../servicos/procura.js";
 import * as resumo from "../servicos/resumo.js";
 import * as turnos from "../servicos/turnos.js";
-import { comentariosDoAgente, reuniaoDoAgente, trecho } from "../servicos/serializadores.js";
+import { avisoDoAgente, comentariosDoAgente, reuniaoDoAgente, trecho } from "../servicos/serializadores.js";
 
 // ── Projeções curtas (o que uma escrita devolve) ──────────────────────────────
 // Toda saída leva o id ao lado do nome: o modelo encadeia pelo id, e o resumo da ação fala pelo nome.
 
 const entradaCurta = (e) => ({
   entrada_id: e.id, tipo: e.type, titulo: e.title, data: e.date || null, hora: e.time || null,
-  tags: e.tags ?? [], fixada: Boolean(e.pinned),
+  tags: e.tags ?? [], fixada: Boolean(e.pinned), ...avisoDoAgente(e),
 });
 const semComentarios = ({ comentarios: _c, ...resto }) => resto;
 
@@ -183,11 +183,15 @@ export const READ_EXECUTORS = {
 // exclusão o registro é inexistente para leitura, e o resumo da ação precisa do nome.
 
 async function _wNovaEntrada(a, x) {
+  // "Me lembra amanhã às 10" é pedir aviso, mesmo que o modelo esqueça o campo. Sem dia nem hora não
+  // há quando avisar: fica como anotação.
+  const avisar = a.avisar_min ?? (a.tipo === TIPO_LEMBRETE && (a.hora || (a.data && a.data > x.hoje)) ? 0 : undefined);
   return depois(await entradas.criarEntrada(x.db, x.sctx, {
     type: a.tipo, title: a.titulo,
     // O serviço exige conteúdo; num lembrete simples ("me lembra de ligar pra Ana") o título é tudo.
     content: a.conteudo?.trim() ? a.conteudo : a.titulo,
     tags: a.tags, date: a.data ?? x.hoje, time: a.hora, pinned: a.fixada,
+    avisar_min: avisar, repetir: a.repetir,
   }), (e) => sucesso(entradaCurta(e)));
 }
 
@@ -449,7 +453,7 @@ const ROTULO_DO_CAMPO = {
   tipo: "tipo", titulo: "título", conteudo: "conteúdo", tags: "tags", data: "data", hora: "hora",
   fixada: "fixada", nome: "nome", status: "status", holder: "responsável", coluna: "coluna",
   prazo: "prazo", inicio: "início", acao: "ação", stakeholder: "stakeholder", fim: "fim",
-  pauta: "pauta", must: "must",
+  pauta: "pauta", must: "must", avisar_min: "aviso", repetir: "repetição",
 };
 // Texto longo não cabe numa linha de resumo: diz-se só que mudou.
 const SO_O_CAMPO = { content: "novo conteúdo", description: "nova pauta" };
@@ -473,6 +477,8 @@ function valorHumano(coluna, v) {
     case "holder": return rotulo("holder", v);
     case "date": case "deadline": case "start_date": return dataCurta(v);
     case "pinned": return v ? "sim" : "não";
+    case "avisar_min": return v === 0 ? "na hora" : `${v} min antes`;
+    case "repetir": return rotulo("repeticao", v);
     case "tags": return v.length ? v.join(", ") : "nenhuma";
     default: return aspas(v, 60);
   }
@@ -571,6 +577,7 @@ const MENSAGENS = {
   TEXTO_LONGO_DEMAIS: `Texto longo demais (até ${MEMORIA_TEXTO_MAX} caracteres na memória).`,
   TRECHO_OBRIGATORIO: "Diga um trecho do que deve sair da memória.",
   DATA_INVALIDA: "Data inválida (use AAAA-MM-DD).",
+  AVISO_INVALIDO: "Aviso e repetição só valem em lembrete ou evento, com a antecedência em minutos.",
   ALVO_INVALIDO: "Alvo de comentário inválido.",
   TIPO_INVALIDO: "Tipo de registro inválido.",
   COMENTARIOS_INDISPONIVEIS: "Os comentários estão indisponíveis no momento.",

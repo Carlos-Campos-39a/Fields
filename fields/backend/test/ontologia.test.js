@@ -23,7 +23,7 @@ import { EDITOR, INVERSOS, camposReversiveis } from "../src/agente/desfazer.js";
 import { LIMITES_STRICT, anotacoes, catalogo, ferramentasClaude, inputSchema, orcamentoStrict } from "../src/agente/catalogo.js";
 import {
   ALVOS_COMENTARIO, CANAIS, COLUNAS_KANBAN, COLUNA_FEITO, ENTIDADES, HOLDERS, STATUS, STATUS_CONCLUIDO,
-  STATUS_MEMORIA, TIPOS_AGENDADOS, TIPOS_ENTRADA,
+  REPETICOES, STATUS_MEMORIA, TIPOS_AGENDADOS, TIPOS_ENTRADA,
 } from "../src/dominio/enums.js";
 import { criarApp } from "../src/app.js";
 import { carregarConfig } from "../src/config.js";
@@ -276,11 +276,11 @@ test("a guarda da guarda: set(ROTULOS) == chaves de ENUMS_COBERTOS == o conjunto
   // Os testes acima ITERAM ENUMS_COBERTOS: tirar uma entrada dela não os quebra, só gera menos
   // casos. A lista escrita aqui é o que obriga um enum novo a falhar uma vez — o momento em que
   // alguém decide, conscientemente, se o assistente deve saber falar dele.
-  const fixo = ["tipo_entrada", "status", "kanban", "holder", "alvo_comentario", "status_memoria"];
+  const fixo = ["tipo_entrada", "status", "kanban", "holder", "alvo_comentario", "status_memoria", "repeticao"];
   assert.deepEqual(Object.keys(ROTULOS).sort(), [...fixo].sort());
   assert.deepEqual(ENUMS_COBERTOS.map(([k]) => k).sort(), [...fixo].sort());
   // E cada lista coberta É a canônica (mesmo objeto), não uma cópia que envelheceria.
-  const canonicas = { tipo_entrada: TIPOS_ENTRADA, status: STATUS, kanban: COLUNAS_KANBAN, holder: HOLDERS, alvo_comentario: ALVOS_COMENTARIO, status_memoria: STATUS_MEMORIA };
+  const canonicas = { tipo_entrada: TIPOS_ENTRADA, status: STATUS, kanban: COLUNAS_KANBAN, holder: HOLDERS, alvo_comentario: ALVOS_COMENTARIO, status_memoria: STATUS_MEMORIA, repeticao: REPETICOES };
   for (const [chave, valores] of ENUMS_COBERTOS) assert.equal(valores, canonicas[chave], chave);
 });
 
@@ -602,7 +602,7 @@ test("orcamentoStrict mede de verdade: o catálogo inteiro em strict estoura (é
   const tudoStrict = (operacoes) => ferramentasClaude({ operacoes }).map((f) => ({ ...f, strict: true }));
   // A2c: +8 ferramentas; os Restaurar*/ExcluirComentario só têm o id (obrigatório), e a Lixeira
   // soma 3 opcionais (tipo, desde_dias com default, limite).
-  assert.deepEqual(orcamentoStrict(tudoStrict(BASE)), { ferramentas: 39, opcionais: 66, unioes: 3 });
+  assert.deepEqual(orcamentoStrict(tudoStrict(BASE)), { ferramentas: 39, opcionais: 70, unioes: 4 });
   assert.deepEqual(orcamentoStrict(tudoStrict(SO_LEITURA)), { ferramentas: 13, opcionais: 22, unioes: 0 },
     "só leitura cabe — o que escondia o defeito no rollout");
   // Só `strict: true` conta, e o que está em `required` não é opcional; anyOf e type em lista são união.

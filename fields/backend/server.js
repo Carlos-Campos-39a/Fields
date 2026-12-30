@@ -9,6 +9,8 @@ import { log } from "./src/lib/log.js";
 import { REPARO_POS_DEPLOY_MS, repararDivergencia } from "./src/db/migracoes.js";
 import { agendarRecuperacaoDeOrfaos } from "./src/servicos/turnos.js";
 import { agendarLimpezaDeEventos } from "./src/servicos/whatsapp.js";
+import { agendarAvisos } from "./src/servicos/avisos.js";
+import { criarEnviador } from "./src/integracoes/leschats_envio.js";
 
 let config;
 try {
@@ -41,6 +43,9 @@ initDB(pool)
         pat_habilitada: config.pat.habilitado,
         pat_link_do_cliente: Boolean(config.pat.urlPublica),
         whatsapp_template_janela_fechada: Boolean(config.whatsapp.templateJanelaFechada),
+        avisos_habilitados: config.avisos.habilitado,
+        avisos_template: Boolean(config.avisos.template),
+        resumo_manha: config.avisos.horaDoResumo ?? undefined,
       });
       // A instância anterior (A0 na primeira subida, ou depois de um rollback) segue escrevendo no
       // jsonb até o healthcheck desta passar — e o reparo do boot já rodou. Uma segunda passada,
@@ -55,6 +60,14 @@ initDB(pool)
       // A3: os wamids guardados para a idempotência do webhook saem depois de 7 dias (contrato §6.1).
       // Uma passada agora e uma por hora; a falha só loga.
       agendarLimpezaDeEventos(pool);
+      // Fase 2: olha o relógio a cada 30 s e manda os avisos pela Les Chats.
+      if (config.avisos.habilitado) {
+        agendarAvisos(pool, {
+          enviador: criarEnviador({ apiUrl: config.avisos.apiUrl, segredo: config.whatsapp.segredo }),
+          template: config.avisos.template, horaDoResumo: config.avisos.horaDoResumo,
+          comentariosMigrados: estado.comentariosMigrados,
+        });
+      }
     });
   })
   .catch((err) => {

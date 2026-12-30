@@ -44,6 +44,7 @@ import { classificarErro, montarRequisicao } from "./cliente.js";
 import * as sessoes from "./sessoes.js";
 import * as turnos from "../servicos/turnos.js";
 import * as memorias from "../servicos/memorias.js";
+import { avisosParaContexto } from "../servicos/avisos.js";
 
 // ── Os textos fixos (o que o Carlos lê quando o modelo não falou) ─────────────
 
@@ -100,6 +101,7 @@ export function lojaSql(db) {
     encerrarSessao: (sessaoId, motivo) => sessoes.encerrarSessao(db, sessaoId, motivo),
     encerrarAtiva: (canal, motivo) => sessoes.encerrarAtiva(db, canal, motivo),
     memoriasAtivas: () => memorias.listarAtivas(db, {}),
+    avisosRecentes: (turnoId) => avisosParaContexto(db, turnoId),
   };
 }
 
@@ -260,9 +262,11 @@ async function mensagemDoUsuario(d, t, sessao) {
   const recap = primeira
     ? sessoes.recapDeterministico(await d.loja.turnosParaRecap(t.canal, { limite: 5, exceto: t.turnoId }))
     : null;
+  // Os avisos saem sem passar pelo modelo: é aqui que ele fica sabendo do que mandou.
+  const avisos = t.canal === "whatsapp" ? (await d.loja.avisosRecentes?.(t.turnoId)) ?? [] : [];
   const conteudo = [{
     type: "text",
-    text: contextoDoTurno({ agora: t.chegada, canal: t.canal, memorias: memoriasAtivas, recap, tarefaAberta: t.tarefaId }),
+    text: contextoDoTurno({ agora: t.chegada, canal: t.canal, memorias: memoriasAtivas, recap, tarefaAberta: t.tarefaId, avisos }),
   }];
   if (t.anteriores.length) conteudo.push({ type: "text", text: blocoDaRajada(t.anteriores) });
   if (t.transcricao) conteudo.push({ type: "text", text: blocoDoItem({ tipo: "audio", texto: t.transcricao }) });

@@ -7,6 +7,7 @@
 
 import { EVENTO_CONCLUIDO, EVENTO_EM_VOO } from "../dominio/enums.js";
 import { log } from "../lib/log.js";
+import { liberarEsperando } from "./avisos.js";
 
 /** Quantos dias um wamid fica guardado (contrato §6.1: cobre de sobra as retentativas, que são de minutos). */
 export const RETENCAO_EVENTOS_DIAS = 7;
@@ -95,6 +96,7 @@ export function lojaEventosSql(db) {
     concluir: (eventId, fim) => concluirEvento(db, eventId, fim),
     absorver: (eventIds) => absorverEventos(db, eventIds),
     gravarCanal: (canal) => gravarCanal(db, canal),
+    liberarAvisos: () => liberarEsperando(db),
   };
 }
 
