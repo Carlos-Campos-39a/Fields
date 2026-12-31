@@ -47,9 +47,13 @@ export function criarEnviador({ apiUrl, segredo, fetch = globalThis.fetch, agora
   }
 
   return {
-    enviar: ({ conversationId, botId, chave, texto, template }) =>
+    // Texto OU imagem, nunca os dois: a legenda vai em `imagem.legenda` (contrato, 2026-12-31).
+    enviar: ({ conversationId, botId, chave, texto, template, imagem }) =>
       pedir("POST", `/integrations/v1/conversations/${encodeURIComponent(conversationId)}/messages`, {
-        botId, chave, corpo: JSON.stringify({ text: texto, ...(template && { template }) }),
+        botId, chave,
+        corpo: JSON.stringify(imagem
+          ? { image: { url: imagem.url, ...(imagem.legenda && { caption: imagem.legenda }) } }
+          : { text: texto, ...(template && { template }) }),
       }),
     consultar: ({ mensagemId, botId }) =>
       pedir("GET", `/integrations/v1/messages/${encodeURIComponent(mensagemId)}`, { botId }),

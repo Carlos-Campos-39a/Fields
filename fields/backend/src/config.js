@@ -263,6 +263,65 @@ function configDoPapa(env, problemas, agente) {
   });
 }
 
+// ─── Sushi-sensei · o bot de japonês ───
+
+export const PADROES_SUSHI = Object.freeze({ SUSHI_EFFORT: "low", SUSHI_LIMITE_DIARIO: 80, SUSHI_HORA_LICAO: "08:00" });
+
+/**
+ * O Sushi-sensei, com liga/desliga e segredo próprios, como a Pat e o Papa-léguas. Ele é o único dos
+ * três que escreve sem ser chamado (a lição diária), então ligado exige também:
+ *   - LESCHATS_API_URL: para onde vai o envio proativo (o mesmo endereço dos avisos);
+ *   - SUSHI_URL_PUBLICA: o endereço https DESTE backend, de onde a Meta busca o PNG do flash card.
+ *     Sem ela vale o domínio público do Railway (RAILWAY_PUBLIC_DOMAIN).
+ * SUSHI_HORA_LICAO é a hora (de Brasília) da lição de quem não escolheu outra.
+ */
+function configDoSushi(env, problemas, agente) {
+  const habilitado = flagLigada(env.SUSHI_HABILITADO);
+  const segredo = env.SUSHI_LESCHATS_SEGREDO ? String(env.SUSHI_LESCHATS_SEGREDO) : null;
+  const apiUrl = urlDaApi(String(env.LESCHATS_API_URL ?? "").trim());
+  const dominio = String(env.RAILWAY_PUBLIC_DOMAIN ?? "").trim();
+  const urlCrua = String(env.SUSHI_URL_PUBLICA ?? "").trim().replace(/\/+$/, "") || (dominio ? `https://${dominio}` : "");
+  const urlPublica = /^https:\/\/[^\s/]+$/.test(urlCrua) ? urlCrua : null;
+  const horaLicao = String(env.SUSHI_HORA_LICAO ?? "").trim() || PADROES_SUSHI.SUSHI_HORA_LICAO;
+  if (habilitado) {
+    if (!segredo) problemas.faltando.push("SUSHI_LESCHATS_SEGREDO");
+    else if (/\s/.test(segredo)) problemas.invalidas.push("SUSHI_LESCHATS_SEGREDO (tem espaço ou quebra de linha: cole sem eles, nos dois lados)");
+    else if (segredo.length < 32) problemas.curtas.push("SUSHI_LESCHATS_SEGREDO");
+    else if ([env.LESCHATS_SEGREDO, env.PAT_LESCHATS_SEGREDO, env.PAPA_LESCHATS_SEGREDO].includes(segredo)) {
+      problemas.invalidas.push("SUSHI_LESCHATS_SEGREDO (é igual ao de outro bot: gere um só para este)");
+    }
+    if (!agente.modeloFalso && !agente.apiKey && !problemas.faltando.includes("ANTHROPIC_API_KEY")) {
+      problemas.faltando.push("ANTHROPIC_API_KEY");
+    }
+    if (!String(env.LESCHATS_API_URL ?? "").trim()) {
+      if (!problemas.faltando.includes("LESCHATS_API_URL")) problemas.faltando.push("LESCHATS_API_URL");
+    } else if (!apiUrl && !problemas.invalidas.some((x) => x.startsWith("LESCHATS_API_URL"))) {
+      problemas.invalidas.push("LESCHATS_API_URL (https://…)");
+    }
+    if (!urlCrua) problemas.faltando.push("SUSHI_URL_PUBLICA");
+    else if (!urlPublica) problemas.invalidas.push("SUSHI_URL_PUBLICA (só o endereço deste backend: https://exemplo.com)");
+  }
+  const effort = String(env.SUSHI_EFFORT ?? "").trim() || PADROES_SUSHI.SUSHI_EFFORT;
+  if (!EFFORTS.includes(effort)) problemas.invalidas.push(`SUSHI_EFFORT (use ${EFFORTS.join(", ")})`);
+  const limiteDiario = Number(String(env.SUSHI_LIMITE_DIARIO ?? "").trim() || PADROES_SUSHI.SUSHI_LIMITE_DIARIO);
+  if (!Number.isInteger(limiteDiario) || limiteDiario <= 0) problemas.invalidas.push("SUSHI_LIMITE_DIARIO (inteiro maior que zero)");
+  if (!HHMM.test(horaLicao)) problemas.invalidas.push("SUSHI_HORA_LICAO (HH:MM)");
+  return Object.freeze({
+    habilitado,
+    segredo: habilitado || segredoUtilizavel(segredo) ? segredo : null,
+    modeloFalso: agente.modeloFalso,
+    apiKey: agente.apiKey,
+    modelo: String(env.SUSHI_MODELO ?? "").trim() || agente.modelo,
+    effort,
+    orcamentoMs: 100_000,
+    maxChamadas: 6,
+    limiteDiario,
+    horaLicao,
+    apiUrl,
+    urlPublica,
+  });
+}
+
 // ─── Fase 2 · os avisos ───
 
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -310,6 +369,7 @@ export function carregarConfig(env = process.env) {
   const whatsapp = configDoWhatsapp(env, problemas);
   const pat = configDaPat(env, problemas, agente);
   const papa = configDoPapa(env, problemas, agente);
+  const sushi = configDoSushi(env, problemas, agente);
   const avisos = configDosAvisos(env, whatsapp, problemas);
   if (whatsapp.habilitado && agente.orcamentoMs.whatsapp > ORCAMENTO_WHATSAPP_MAX_S * 1000) {
     problemas.invalidas.push(
@@ -334,6 +394,7 @@ export function carregarConfig(env = process.env) {
     whatsapp,
     pat,
     papa,
+    sushi,
     avisos,
   });
 }

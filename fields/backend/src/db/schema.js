@@ -522,6 +522,78 @@ export const DDL_PAPA = `
     );
 `;
 
+// ─── Sushi-sensei: o bot de japonês — só tabelas novas, prefixo sushi_ ───
+//
+// Tudo pendura no aluno (um por wa_id na forma canônica). `passo` é quantas lições ele já recebeu, e é
+// o que diz onde a trilha está (sushi/trilha.js). conversation_id e bot_id são os da Les Chats: é por
+// eles que a lição diária sai sem o aluno ter escrito.
+//
+// sushi_envios é a fila da lição (texto e depois o cartão, pela `ordem`), no desenho de avisos_envios:
+// a chave é a Idempotency-Key do POST. sushi_cartoes guarda o DADO do cartão; o PNG é desenhado a cada
+// pedido, a partir dele.
+export const DDL_SUSHI = `
+    CREATE TABLE IF NOT EXISTS sushi_alunos (
+      id              TEXT PRIMARY KEY,
+      wa_id           TEXT        NOT NULL UNIQUE,
+      nome            TEXT,
+      conversation_id BIGINT,
+      bot_id          BIGINT,
+      passo           INTEGER     NOT NULL DEFAULT 0,
+      pausada         BOOLEAN     NOT NULL DEFAULT FALSE,
+      hora_licao      TEXT,
+      criado_em       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      ultima_em       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS sushi_mensagens (
+      id        BIGSERIAL PRIMARY KEY,
+      aluno_id  TEXT        NOT NULL REFERENCES sushi_alunos(id) ON DELETE CASCADE,
+      papel     TEXT        NOT NULL CONSTRAINT sushi_mensagens_papel_check CHECK (papel IN ('ALUNO', 'SENSEI')),
+      tipo      TEXT        NOT NULL DEFAULT 'TEXTO',
+      texto     TEXT        NOT NULL,
+      arquivo   JSONB,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    CREATE INDEX IF NOT EXISTS sushi_mensagens_aluno_idx ON sushi_mensagens (aluno_id, id DESC);
+
+    CREATE TABLE IF NOT EXISTS sushi_licoes (
+      id        BIGSERIAL PRIMARY KEY,
+      aluno_id  TEXT        NOT NULL REFERENCES sushi_alunos(id) ON DELETE CASCADE,
+      data      TEXT        NOT NULL,
+      passo     INTEGER     NOT NULL,
+      conteudo  JSONB       NOT NULL,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      CONSTRAINT sushi_licoes_dia_unico UNIQUE (aluno_id, data),
+      CONSTRAINT sushi_licoes_passo_unico UNIQUE (aluno_id, passo)
+    );
+
+    CREATE TABLE IF NOT EXISTS sushi_cartoes (
+      token     TEXT PRIMARY KEY,
+      aluno_id  TEXT        NOT NULL REFERENCES sushi_alunos(id) ON DELETE CASCADE,
+      conteudo  JSONB       NOT NULL,
+      criado_em TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+
+    CREATE TABLE IF NOT EXISTS sushi_envios (
+      chave             TEXT PRIMARY KEY,
+      aluno_id          TEXT        NOT NULL REFERENCES sushi_alunos(id) ON DELETE CASCADE,
+      licao_id          BIGINT      NOT NULL REFERENCES sushi_licoes(id) ON DELETE CASCADE,
+      ordem             INTEGER     NOT NULL,
+      texto             TEXT,
+      cartao_token      TEXT,
+      legenda           TEXT,
+      status            TEXT        NOT NULL DEFAULT '${AVISO_PENDENTE}' CONSTRAINT sushi_envios_status_check CHECK (status IN (${listaSql(STATUS_AVISO)})),
+      motivo            TEXT,
+      tentativas        INTEGER     NOT NULL DEFAULT 0,
+      proxima_tentativa TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      mensagem_id       TEXT,
+      criado_em         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      concluido_em      TIMESTAMPTZ,
+      conferido_em      TIMESTAMPTZ
+    );
+    CREATE INDEX IF NOT EXISTS sushi_envios_status_idx ON sushi_envios (status, proxima_tentativa);
+`;
+
 /**
  * Schema → seed → migrações de dado. Devolve o `estado` que o app precisa saber do banco:
  * {comentariosMigrados} — false quando a migração comentarios_v1 falhou (MIGRACAO_FALHOU no log),
@@ -536,6 +608,7 @@ export async function initDB(db) {
   await db.query(DDL_PAT);
   await db.query(DDL_AVISOS);
   await db.query(DDL_PAPA);
+  await db.query(DDL_SUSHI);
 
   // Seed if empty (conta também as excluídas: excluir tudo não ressemeia o banco)
   const { rows } = await db.query("SELECT COUNT(*) FROM entries");
