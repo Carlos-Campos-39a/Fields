@@ -438,6 +438,7 @@ test("as URLs são exatamente as de antes, mais as três de auth, as dez da A1, 
       "POST /api/papa/corredores/:id/tenis", "PATCH /api/papa/corredores/:id/tenis/:tenisId", "DELETE /api/papa/corredores/:id/tenis/:tenisId",
       "POST /api/papa/corredores/:id/dores", "PATCH /api/papa/corredores/:id/dores/:dorId", "DELETE /api/papa/corredores/:id/dores/:dorId",
       "POST /api/papa/ler-plano", "POST /api/papa/whatsapp",
+      "POST /api/sushi/whatsapp", "GET /api/sushi/cartao/:token.png",
     ].sort());
   } finally { await s.fechar(); }
 });
@@ -448,6 +449,8 @@ test("toda rota fora de ROTAS_PUBLICAS responde 401 sem credencial", async () =>
   assert.deepEqual([...ROTAS_PUBLICAS], [
     "GET /api/health", "POST /api/auth/login", "POST /api/agente/whatsapp", "POST /api/pat/whatsapp", "GET /api/pat/p/:token",
     "POST /api/papa/whatsapp",
+    // O Sushi-sensei: o webhook (HMAC próprio) e o PNG do flash card, que a Meta busca sem credencial.
+    "POST /api/sushi/whatsapp", "GET /api/sushi/cartao/:token.png",
   ], "a guarda da guarda");
   const s = await subir();
   try {

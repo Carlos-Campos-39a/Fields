@@ -26,6 +26,9 @@ export const EVENTO_MENSAGEM = "message.received";
 /** Os `reason` que a Les Chats aceita num handoff (§5); qualquer outro vira BOT_FAILURE lá. */
 export const MOTIVOS_HANDOFF = Object.freeze(["BOT_TOOL", "KEYWORD", "NO_BOT", "BOT_FAILURE", "AGENT_PICKUP", "OUTSIDE_WINDOW"]);
 
+/** O teto da legenda de uma imagem no WhatsApp. */
+export const LEGENDA_MAX = 1024;
+
 const TIMESTAMP = /^\d{1,12}$/;
 const HEX_DA_ASSINATURA = /^[0-9a-f]{64}$/;
 /** O tamanho, em bytes, de "sha256=" + 64 hex — o que a Les Chats manda. */
@@ -286,16 +289,20 @@ export function respostaHandoff(reason, note = null) {
  *   fechada → {template:{name}} se LESCHATS_TEMPLATE_JANELA_FECHADA estiver configurado; senão
  *             {handoff:{reason:"OUTSIDE_WINDOW"}} — texto livre nasceria DRAFT e morreria ali, sem
  *             entrega e sem aviso; o handoff ao menos vira ticket visível.
+ * `imagem` ({url, legenda?}) vai junto do texto, com a janela aberta: a Les Chats manda a imagem e depois
+ * o texto (contrato, 2026-12-31). A URL tem de ser https e pública: quem a busca é a Meta.
  * Devolve {corpo, forma: "TEXT"|"TEMPLATE"|"HANDOFF", cortado}.
  */
-export function montarResposta({ janelaAberta, texto = "", templateJanelaFechada = null }) {
+export function montarResposta({ janelaAberta, texto = "", templateJanelaFechada = null, imagem = null }) {
   if (!janelaAberta) {
     return templateJanelaFechada
       ? { corpo: { template: { name: templateJanelaFechada } }, forma: "TEMPLATE", cortado: false }
       : { corpo: respostaHandoff("OUTSIDE_WINDOW"), forma: "HANDOFF", cortado: false };
   }
   const { texto: final, cortado } = formatarResposta(texto);
-  return { corpo: { text: final }, forma: "TEXT", cortado };
+  const corpo = { text: final };
+  if (imagem?.url) corpo.image = { url: imagem.url, ...(imagem.legenda && { caption: String(imagem.legenda).slice(0, LEGENDA_MAX) }) };
+  return { corpo, forma: "TEXT", cortado };
 }
 
 /** A forma de um corpo já montado (para o log da resposta repetida). */

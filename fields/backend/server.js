@@ -11,6 +11,8 @@ import { agendarRecuperacaoDeOrfaos } from "./src/servicos/turnos.js";
 import { agendarLimpezaDeEventos } from "./src/servicos/whatsapp.js";
 import { agendarAvisos } from "./src/servicos/avisos.js";
 import { criarEnviador } from "./src/integracoes/leschats_envio.js";
+import { agendarSushi } from "./src/servicos/sushi/envios.js";
+import { criarCliente } from "./src/agente/cliente.js";
 
 let config;
 try {
@@ -42,6 +44,8 @@ initDB(pool)
         whatsapp_desligado_responde: config.whatsapp.habilitado ? undefined : config.whatsapp.segredo ? "HANDOFF" : "503",
         pat_habilitada: config.pat.habilitado,
         papa_habilitado: config.papa.habilitado,
+        sushi_habilitado: config.sushi.habilitado,
+        sushi_hora_licao: config.sushi.habilitado ? config.sushi.horaLicao : undefined,
         pat_link_do_cliente: Boolean(config.pat.urlPublica),
         whatsapp_template_janela_fechada: Boolean(config.whatsapp.templateJanelaFechada),
         avisos_habilitados: config.avisos.habilitado,
@@ -67,6 +71,13 @@ initDB(pool)
           enviador: criarEnviador({ apiUrl: config.avisos.apiUrl, segredo: config.whatsapp.segredo }),
           template: config.avisos.template, horaDoResumo: config.avisos.horaDoResumo,
           comentariosMigrados: estado.comentariosMigrados,
+        });
+      }
+      // Sushi-sensei: a lição diária. A cada minuto, vê quem tem lição devida e esvazia a fila.
+      if (config.sushi.habilitado) {
+        agendarSushi(pool, {
+          enviador: criarEnviador({ apiUrl: config.sushi.apiUrl, segredo: config.sushi.segredo }),
+          cliente: criarCliente(config.sushi), cfg: config.sushi,
         });
       }
     });

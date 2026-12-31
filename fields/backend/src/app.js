@@ -35,6 +35,7 @@ import { rotasPat, rotasPatPublicas } from "./rotas/pat.js";
 import { rotasPatWhatsapp } from "./rotas/patWhatsapp.js";
 import { rotasPapa } from "./rotas/papa.js";
 import { rotasPapaWhatsapp } from "./rotas/papaWhatsapp.js";
+import { rotasSushiWhatsapp } from "./rotas/sushiWhatsapp.js";
 
 /**
  * As únicas rotas que respondem sem credencial de sessão. Um teste trava esta lista. O webhook do
@@ -44,11 +45,13 @@ import { rotasPapaWhatsapp } from "./rotas/papaWhatsapp.js";
 export const ROTAS_PUBLICAS = Object.freeze([
   "GET /api/health", "POST /api/auth/login", "POST /api/agente/whatsapp", "POST /api/pat/whatsapp", "GET /api/pat/p/:token",
   "POST /api/papa/whatsapp",
+  // O Sushi-sensei: o webhook, com o quarto segredo, e o PNG do flash card, que a Meta busca pelo token aleatório da URL.
+  "POST /api/sushi/whatsapp", "GET /api/sushi/cartao/:token.png",
 ]);
 
 const PG_CODIGO = /^[0-9A-Z]{5}$/; // SQLSTATE: seguro de logar, ao contrário da mensagem do pg
 
-export function criarApp({ config, db, estado, limitador = criarLimitador(), motor, whatsapp, pat, papa } = {}) {
+export function criarApp({ config, db, estado, limitador = criarLimitador(), motor, whatsapp, pat, papa, sushi } = {}) {
   if (!config) throw new TypeError("criarApp: config é obrigatória");
   if (!db) throw new TypeError("criarApp: db é obrigatório");
   // Sem default: um app que "achasse" o modo dos comentários leria de um lugar e escreveria em outro.
@@ -67,6 +70,7 @@ export function criarApp({ config, db, estado, limitador = criarLimitador(), mot
     rotasWhatsapp({ db, estado, config, depsMotor, whatsapp }),
     rotasPatWhatsapp({ db, config, pat }), rotasPatPublicas({ db, config }),
     rotasPapaWhatsapp({ db, config, papa }),
+    rotasSushiWhatsapp({ db, config, sushi }),
   ];
   const protegidas = [
     rotasAuth(),
